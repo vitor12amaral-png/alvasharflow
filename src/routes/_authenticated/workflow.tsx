@@ -17,7 +17,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Plus, Loader2, Layers3, Rows3, LayoutGrid, SplitSquareVertical, Link2, Trash2, ExternalLink, ArrowLeft, Folder, X, Users, ChevronDown, ChevronRight, Layers, GripVertical, CalendarClock, ListChecks, Sun, AlarmClock, Inbox, CheckCircle2, EyeOff, Eye, ArrowUp, ArrowDown, ArrowRight, Clock } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { DndContext, PointerSensor, useSensor, useSensors, useDroppable, useDraggable, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, PointerSensor, useSensor, useSensors, useDroppable, useDraggable, DragOverlay, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { VIDEO_STAGES, STAGE_LABEL, STAGE_ACCENT, PRIORITY_LABEL, PRIORITY_COLOR } from "@/lib/video-workflow";
 import type { VideoStatus, VideoPriority } from "@/lib/video-workflow";
 import { formatBRL, formatDate, naturalCompare } from "@/lib/format";
@@ -296,6 +296,7 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
   const [pendingDueIds, setPendingDueIds] = useState<string[]>([]);
   const [pendingDue, setPendingDue] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [dragId, setDragId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [showDone, setShowDone] = useState(() => {
@@ -560,7 +561,9 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
     reorder.mutate(rows.map((v, position) => ({ id: v.id, position })));
   }
 
+  function onDragStart(e: DragStartEvent) { setDragId(String(e.active.id)); sfx.select(); }
   function onDragEnd(e: DragEndEvent) {
+    setDragId(null);
     if (!e.over || reorder.isPending) return;
     const dragId = String(e.active.id);
     const overId = String(e.over.id);
@@ -742,7 +745,7 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
       ) : (
         <div className="mt-4 flex flex-1 flex-col gap-6 px-6 pb-24 md:px-8">
           {primaryView === "kanban" && (boardView === "kanban" || boardView === "split") && (
-            <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+            <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
               <div
                 data-tour="board"
                 ref={marquee.containerRef}
@@ -829,6 +832,24 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
                   })}
                 </div>
               </div>
+              <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" }}>
+                {dragId && !dragId.startsWith("stack::") ? (() => {
+                  const v = videos.find((x) => x.id === dragId);
+                  if (!v) return null;
+                  const n = selected.has(dragId) ? selected.size : 1;
+                  return (
+                    <div className="relative w-72">
+                      {n > 1 && <div className="absolute inset-0 translate-x-1.5 translate-y-1.5 rounded-md border border-primary/40 bg-card" />}
+                      {n > 2 && <div className="absolute inset-0 translate-x-3 translate-y-3 rounded-md border border-primary/25 bg-card" />}
+                      <div className="drag-ghost relative rounded-md border border-primary bg-card px-3 py-2.5">
+                        <p className="truncate text-xs font-medium">{v.title}</p>
+                        <p className="mt-0.5 text-[10px] text-muted-foreground">{STAGE_LABEL[v.status]}</p>
+                        {n > 1 && <span className="absolute -right-2 -top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground shadow">Arrastando {n} vídeos</span>}
+                      </div>
+                    </div>
+                  );
+                })() : null}
+              </DragOverlay>
             </DndContext>
           )}
 
@@ -1313,7 +1334,7 @@ function VideoCard({ video, selected, onToggle, onExpand, anySelected, selectedC
   onEstimate: (hours: number | null) => void;
   mutedDue?: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: video.id });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: video.id });
   const drop = useDroppable({ id: `drop::${video.id}` });
   const tint = colorValue(video.color);
   const done = video.status === "entregue" || video.status === "aprovado";
@@ -1323,12 +1344,11 @@ function VideoCard({ video, selected, onToggle, onExpand, anySelected, selectedC
       className={cn(
         "group flex flex-col rounded-md border border-border/60 bg-landing px-2.5 py-2 text-sm transition-all hover:border-primary/40 hover:bg-primary/[0.06] hover:shadow-[0_0_14px_-8px_var(--primary)]",
         video.block_reason && !done && "border-l-2 border-l-[oklch(0.78_0.16_75)]",
-        selected && "border-primary/60 bg-primary/15 shadow-[0_0_14px_-8px_var(--primary)]",
-        isDragging && "opacity-40",
+        selected && "card-selected",
+        isDragging && "opacity-30 scale-[0.98]",
         drop.isOver && "ring-1 ring-primary",
       )}
       style={{
-        ...(transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : {}),
         ...(tint ? { background: `color-mix(in oklch, ${tint} 22%, var(--card))`, borderColor: `color-mix(in oklch, ${tint} 55%, transparent)` } : {}),
       }}
     >
@@ -1336,7 +1356,7 @@ function VideoCard({ video, selected, onToggle, onExpand, anySelected, selectedC
       <div onClick={(e) => e.stopPropagation()}>
         <Checkbox checked={selected} onCheckedChange={onToggle} className="h-3.5 w-3.5" />
       </div>
-      <div {...listeners} {...attributes} onDoubleClick={onExpand} className="min-w-0 flex-1 cursor-grab active:cursor-grabbing">
+      <div {...listeners} {...attributes} onClick={(e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); onToggle(); } }} onDoubleClick={onExpand} className="min-w-0 flex-1 cursor-grab active:cursor-grabbing">
         <p className={cn("truncate text-xs font-medium text-foreground", done && "line-through opacity-60")}>{video.title}</p>
         {video.block_reason && !done && (
           <p className="mt-0.5 truncate text-[10px] text-[oklch(0.78_0.16_75)]" title={video.block_note ?? undefined}>⏸ {blockLabel(video.block_reason)}</p>
@@ -1345,7 +1365,7 @@ function VideoCard({ video, selected, onToggle, onExpand, anySelected, selectedC
       {(video.revision_count ?? 0) > 0 && (
         <span className={cn("shrink-0 rounded px-1 text-[10px] font-semibold", (video.revision_count ?? 0) >= 3 ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground")} title="Rodadas de revisão">v{(video.revision_count ?? 0) + 1}</span>
       )}
-      {selected && selectedCount > 1 && <span className="text-[10px] text-primary">{selectedCount}</span>}
+      {selected && selectedCount > 1 && <span className="rounded-full bg-primary px-1.5 text-[9px] font-bold text-primary-foreground">{selectedCount}</span>}
       <ColorPicker table="videos" id={video.id} color={video.color} invalidate={[["videos-workflow"], ["fila-videos"]]} />
       {onSetStatus && <Select value={video.status} onValueChange={(value) => onSetStatus(value as VideoStatus)}><SelectTrigger className="h-6 w-6 shrink-0 border-0 p-0 md:opacity-0 md:group-hover:opacity-100" aria-label="Mover para outra etapa"><ChevronRight className="h-3.5 w-3.5" /></SelectTrigger><SelectContent>{ALL_STATUSES.map((status) => <SelectItem key={status} value={status}>{STAGE_LABEL[status]}</SelectItem>)}</SelectContent></Select>}
       <button onClick={onExpand} className="opacity-0 transition group-hover:opacity-100" aria-label="Abrir">

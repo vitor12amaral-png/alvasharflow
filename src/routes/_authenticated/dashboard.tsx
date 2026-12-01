@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { MonthPicker, useMonthFromSearch } from "@/components/month-picker";
 import { Button } from "@/components/ui/button";
-import { Loader2, TrendingUp, TrendingDown, Layers3, AlertTriangle, ArrowUpRight, CalendarClock, Sparkles } from "lucide-react";
+import { Loader2, Layers3, AlertTriangle, ArrowUpRight, CalendarClock, Sparkles } from "lucide-react";
 import { formatBRL, formatDate, relativeTime, daysUntil, initials } from "@/lib/format";
 import { monthFinance, type FinClient, type FinPackage, type FinVideo } from "@/lib/finance";
 import { DEFAULT_WEEKLY_CAPACITY_HOURS, DEFAULT_VIDEO_HOURS } from "@/lib/editor-load";
@@ -12,6 +12,8 @@ import { STAGE_LABEL } from "@/lib/video-workflow";
 import type { VideoStatus } from "@/lib/video-workflow";
 import { describeActivity } from "./clientes_.$clientId";
 import { cn } from "@/lib/utils";
+import { MonthlyBars } from "@/components/monthly-bars";
+import { buildMonthlySeries } from "@/lib/monthly-series";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: (search: Record<string, unknown>) => ({ month: typeof search.month === "string" ? search.month : undefined }),
@@ -38,10 +40,6 @@ function prevYm(ym: string) {
   const [y, m] = ym.split("-").map(Number);
   const d = new Date(y, m - 2, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-function delta(cur: number, prev: number) {
-  if (prev === 0) return cur > 0 ? 100 : 0;
-  return Math.round(((cur - prev) / prev) * 100);
 }
 
 function DashboardPage() {
@@ -87,19 +85,12 @@ function DashboardPage() {
   const firstPass = done.length ? Math.round((done.filter((v) => (v.revision_count ?? 0) === 0).length / done.length) * 100) : 0;
   const firstPassPrev = donePrev.length ? Math.round((donePrev.filter((v) => (v.revision_count ?? 0) === 0).length / donePrev.length) * 100) : 0;
 
-  // Sparkline: acumulado diário de conclusões no mês (pelo dia da última atualização)
-  const daysIn = new Date(year, month + 1, 0).getDate();
-  const dailyDone = Array.from({ length: daysIn }, () => 0);
-  for (const v of done) { const d = new Date(v.updated_at); if (d.getFullYear() === year && d.getMonth() === month) dailyDone[d.getDate() - 1]++; }
-  const cumulative = dailyDone.reduce<number[]>((a, n) => [...a, (a.at(-1) ?? 0) + n], []);
-  const dailyCreated = Array.from({ length: daysIn }, () => 0);
-  for (const v of cur) { const d = new Date(v.created_at); if (d.getFullYear() === year && d.getMonth() === month) dailyCreated[d.getDate() - 1]++; }
 
   const stats = [
-    { label: "Vídeos no mês", value: String(cur.length), d: delta(cur.length, prev.length), series: dailyCreated.reduce<number[]>((a, n) => [...a, (a.at(-1) ?? 0) + n], []) },
-    { label: "Concluídos", value: String(done.length), d: delta(done.length, donePrev.length), series: cumulative },
-    { label: "Receita prevista", value: formatBRL(fin.forecast), d: delta(fin.forecast, finPrev.forecast), series: cumulative.map((n) => n) },
-    { label: "Aprovação 1ª versão", value: `${firstPass}%`, d: firstPass - firstPassPrev, series: cumulative },
+    { label: "Vídeos no mês", value: String(cur.length), cur: cur.length, prev: prev.length, hint: "demandas deste mês" },
+    { label: "Entregues", value: String(done.length), cur: done.length, prev: donePrev.length, hint: `de ${cur.length} vídeos` },
+    { label: "Receita prevista", value: formatBRL(fin.forecast), cur: fin.forecast, prev: finPrev.forecast, money: true, hint: "valor dos vídeos do mês" },
+    { label: "Aprovados de primeira", value: `${firstPass}%`, cur: firstPass, prev: firstPassPrev, pct: true, hint: "sem pedido de ajuste" },
   ];
 
   // Levas do mês por cliente
@@ -113,6 +104,7 @@ function DashboardPage() {
   const batches = [...byClient.values()].sort((a, b) => b.total - a.total).slice(0, 6);
 
   // Entregas por semana (concluídos vs planejados com prazo na semana)
+  const daysIn = new Date(year, month + 1, 0).getDate();
   const weeks = Array.from({ length: Math.ceil(daysIn / 7) }, (_, i) => ({ label: `S${i + 1}`, done: 0, planned: 0 }));
   done.forEach((v) => { const d = new Date(v.updated_at); if (d.getMonth() === month && d.getFullYear() === year) weeks[Math.min(weeks.length - 1, Math.floor((d.getDate() - 1) / 7))].done++; });
   cur.forEach((v) => { if (!v.due_date) return; const d = new Date(v.due_date + "T12:00:00"); if (d.getMonth() === month && d.getFullYear() === year) weeks[Math.min(weeks.length - 1, Math.floor((d.getDate() - 1) / 7))].planned++; });
@@ -159,19 +151,15 @@ function DashboardPage() {
       <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s, i) => (
           <div key={s.label} className="card-ref rounded-2xl p-4 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-              <span>{s.label}</span>
-              <span className={cn("flex items-center gap-0.5 font-semibold normal-case tracking-normal", s.d < 0 ? "text-destructive" : "text-success")}>
-                {s.d < 0 ? <TrendingDown className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}{Math.abs(s.d)}%
-              </span>
-            </div>
-            <div className="mt-2 flex items-end gap-3">
-              <p className="font-display text-2xl font-semibold tabular-nums tracking-tight">{s.value}</p>
-              <Spark series={s.series} down={s.d < 0} />
-            </div>
+            <p className="text-[11px] text-muted-foreground">{s.label}</p>
+            <p className="mt-1 font-display text-2xl font-semibold tabular-nums tracking-tight">{s.value}</p>
+            <p className="text-[10px] text-muted-foreground">{s.hint}</p>
+            <MiniCompare cur={s.cur} prev={s.prev} curLabel={MONTHS[month].slice(0, 3)} prevLabel={MONTHS[(month + 11) % 12].slice(0, 3)} format={(n) => (s.money ? formatBRL(n) : s.pct ? `${n}%` : String(n))} />
           </div>
         ))}
       </div>
+
+      <MonthlyBars className="mt-3" points={buildMonthlySeries(videos, ym, 6)} title="Entregas por mês" />
 
       {/* Levas + Entregas */}
       <div className="mt-3 grid gap-3 lg:grid-cols-5">
@@ -213,22 +201,22 @@ function DashboardPage() {
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold">Entregas por semana</p>
             <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-violet" /> Concluídos</span>
-              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-primary/30" /> Com prazo</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-primary" /> Entregues</span>
+              <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-foreground/15" /> Com prazo</span>
             </div>
           </div>
-          <div className="relative mt-5 flex h-44 items-end justify-between gap-3 border-b border-foreground/[0.06] px-1">
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/3 border-t border-dashed border-foreground/[0.05]" />
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 top-2/3 border-t border-dashed border-foreground/[0.05]" />
+          <p className="mt-1 text-xs text-muted-foreground">{weeks.reduce((s, w) => s + w.done, 0)} entregues nas semanas deste mês · barra clara = vídeos com prazo na semana</p>
+          <div className="mt-5 flex h-44 items-end justify-between gap-3 px-1">
             {weeks.map((w) => (
-              <div key={w.label} className="flex h-full flex-1 items-end justify-center gap-1" title={`${w.done} concluídos · ${w.planned} com prazo`}>
-                <div className="w-2.5 rounded-t-[4px] bg-violet shadow-[0_0_14px_-2px_var(--violet)]" style={{ height: `${Math.max(2, (w.done / weekMax) * 100)}%` }} />
-                <div className="w-2.5 rounded-t-[4px] bg-primary/30" style={{ height: `${Math.max(2, (w.planned / weekMax) * 100)}%` }} />
+              <div key={w.label} className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${w.label}: ${w.done} entregues · ${w.planned} com prazo`}>
+                <span className="text-[11px] font-semibold tabular-nums">{w.done}</span>
+                <div className="relative flex w-full max-w-[40px] flex-1 items-end">
+                  <div className="absolute bottom-0 w-full rounded-lg bg-foreground/[0.07]" style={{ height: `${(w.planned / weekMax) * 100}%` }} />
+                  <div className="relative w-full rounded-lg bg-[image:var(--gradient-cta)] transition-all duration-500 group-hover:brightness-125" style={{ height: `${Math.max(w.done ? 6 : 2, (w.done / weekMax) * 100)}%` }} />
+                </div>
+                <span className="text-[10px] text-muted-foreground">Sem. {w.label.slice(1)}</span>
               </div>
             ))}
-          </div>
-          <div className="mt-2 flex justify-between px-1 text-[10px] text-muted-foreground">
-            {weeks.map((w) => <span key={w.label} className="flex-1 text-center">{w.label}</span>)}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <div className="chip-ref rounded-xl px-3 py-2.5">
@@ -325,21 +313,16 @@ function Empty({ text }: { text: string }) {
   return <p className="py-6 text-center text-xs text-muted-foreground">{text}</p>;
 }
 
-function Spark({ series, down }: { series: number[]; down?: boolean }) {
-  const max = Math.max(1, ...series);
-  const n = Math.max(1, series.length - 1);
-  const pts = series.length > 1 ? series.map((v, i) => `${(i / n) * 100},${22 - (v / max) * 18}`).join(" ") : "0,18 100,18";
-  const id = down ? "dsp-d" : "dsp-u";
-  return (
-    <svg viewBox="0 0 100 24" preserveAspectRatio="none" className={cn("h-7 flex-1", down ? "text-destructive" : "text-violet-glow")} fill="none">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.3" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={`0,24 ${pts} 100,24`} fill={`url(#${id})`} />
-      <polyline points={pts} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
+function MiniCompare({ cur, prev, curLabel, prevLabel, format }: { cur: number; prev: number; curLabel: string; prevLabel: string; format: (n: number) => string }) {
+  const max = Math.max(1, cur, prev);
+  const row = (label: string, v: number, on: boolean) => (
+    <div className="flex items-center gap-2 text-[10px]">
+      <span className={cn("w-7 capitalize", on ? "font-semibold text-foreground" : "text-muted-foreground")}>{label}</span>
+      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
+        <div className={cn("h-full rounded-full transition-all duration-500", on ? "bg-[image:var(--gradient-cta)]" : "bg-foreground/25")} style={{ width: `${(v / max) * 100}%` }} />
+      </div>
+      <span className="w-16 text-right tabular-nums text-muted-foreground">{format(v)}</span>
+    </div>
   );
+  return <div className="mt-3 space-y-1">{row(curLabel, cur, true)}{row(prevLabel, prev, false)}</div>;
 }
