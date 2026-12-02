@@ -833,7 +833,16 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
                 </div>
               </div>
               <DragOverlay dropAnimation={{ duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" }}>
-                {dragId && !dragId.startsWith("stack::") ? (() => {
+                {dragId?.startsWith("stack::") ? (() => {
+                  const [, fromGroup, cid] = dragId.split("::");
+                  const n = videos.filter((v) => v.client_id === cid && STATUS_TO_GROUP[v.status] === fromGroup).length;
+                  return (
+                    <div className="drag-ghost w-72 rounded-xl border border-primary bg-card px-3 py-2.5">
+                      <p className="truncate text-xs font-semibold">{clients.find((c) => c.id === cid)?.name ?? "Leva"}</p>
+                      <p className="text-[10px] text-muted-foreground">Arrastando {n} {n === 1 ? "vídeo" : "vídeos"}</p>
+                    </div>
+                  );
+                })() : dragId ? (() => {
                   const v = videos.find((x) => x.id === dragId);
                   if (!v) return null;
                   const n = selected.has(dragId) ? selected.size : 1;

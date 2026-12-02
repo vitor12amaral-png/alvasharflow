@@ -83,7 +83,7 @@ export function useMarquee(onSelect: (ids: string[], additive: boolean) => void)
       style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
     >
       {count > 0 && (
-        <span className="absolute -bottom-7 right-0 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-lg">
+        <span className="absolute bottom-1.5 right-1.5 whitespace-nowrap rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-semibold text-primary-foreground shadow-lg">
           {count} {count === 1 ? "vídeo" : "vídeos"}
         </span>
       )}
