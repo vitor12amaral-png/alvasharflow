@@ -1,3 +1,5 @@
+import { EffectsSettings } from "@/components/effects-settings";
+import { AiConnectionSettings } from "@/components/ai-connection-settings";
 import { BRAINS, getBrain, setBrain, type CopilotBrain } from "@/lib/copilot-model";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -31,6 +33,7 @@ import { restartTour } from "@/components/guided-tour";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfigPage,
+  validateSearch: (s: Record<string, unknown>): { tab?: string } => typeof s["tab"] === "string" ? { tab: s["tab"] } : {},
   head: () => ({
     meta: [
       { title: "Configurações — AlvasharFlow" },
@@ -51,6 +54,7 @@ function randomToken() {
 
 function ConfigPage() {
   const { data: user } = useCurrentUser();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
 
@@ -67,7 +71,7 @@ function ConfigPage() {
     <div className="p-6 md:p-8">
       <PageHeader title="Configurações" subtitle="Marca, aparência, acessibilidade, templates e onboarding" />
 
-      <Tabs defaultValue="perfil" className="mt-6">
+      <Tabs defaultValue={tab ?? "perfil"} className="mt-6">
         <TabsList className="flex flex-wrap">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="visual">Aparência</TabsTrigger>
@@ -75,7 +79,7 @@ function ConfigPage() {
           <TabsTrigger value="aparencia">Acessibilidade</TabsTrigger>
           <TabsTrigger value="templates">Templates</TabsTrigger>
           <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
-          <TabsTrigger value="copilot">Copiloto</TabsTrigger>
+          <TabsTrigger value="copilot">Inteligência Artificial</TabsTrigger>
         </TabsList>
 
         <TabsContent value="perfil">
@@ -103,7 +107,7 @@ function ConfigPage() {
         <TabsContent value="aparencia"><PrefsTab /></TabsContent>
         <TabsContent value="templates"><TemplatesTab /></TabsContent>
         <TabsContent value="onboarding"><OnboardingTab /></TabsContent>
-        <TabsContent value="copilot"><CopilotMemoryTab /></TabsContent>
+        <TabsContent value="copilot"><BrainPicker /><AiConnectionSettings /><CopilotMemoryTab /></TabsContent>
       </Tabs>
     </div>
   );
@@ -168,7 +172,6 @@ function CopilotMemoryTab() {
           {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{editingId ? "Salvar alteração" : "Adicionar memória"}
         </Button>
       </Card>
-      <BrainPicker />
       <Card className="p-5">
         <p className="font-display text-sm font-semibold">O que o copiloto aprendeu</p>
         {query.isLoading ? <div className="flex justify-center py-10"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div> : (query.data ?? []).length === 0 ? (
@@ -337,6 +340,7 @@ function AppearanceTab() {
   const options = [...THEME_TEMPLATES, customTemplate(prefs.customColor, prefs.customMode)];
   return (
     <div className="space-y-4">
+      <EffectsSettings />
       <Card className="p-6">
         <p className="font-display text-lg font-semibold tracking-tight">Modelo visual</p>
         <p className="text-sm text-muted-foreground">Muda as cores do app inteiro: botões, luzes, destaques e gráficos. Vale só para você.</p>

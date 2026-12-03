@@ -1,298 +1,82 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { VoiceOrb } from "@/components/voice-orb";
+import { useState, useEffect, useRef, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useQueryClient } from "@tanstack/react-query";
+import { VoiceOrb } from "@/components/voice-orb";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sparkles, Send, Plus, Loader2, Wrench, Check, AlertCircle, Mic, Square, Volume2, VolumeX, X, MessageSquare } from "lucide-react";
+import { Send, Loader2, Check, Mic, Volume2, VolumeX, X, Settings, Sparkles, Square } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getBrain } from "@/lib/copilot-model";
-import { useQueryClient } from "@tanstack/react-query";
-import { cn } from "@/lib/utils";
-import ReactMarkdown from "react-markdown";
-import { useDock } from "@/lib/dock";
+import { getBrain, setBrain, type CopilotBrain } from "@/lib/copilot-model";
 import { useVoice } from "@/hooks/use-voice";
-
-const STORAGE_KEY = "alvesedt-copilot-messages";
-
-function assistantText(message: { parts: any[] }) {
-  return message.parts.filter((p: any) => p.type === "text").map((p: any) => p.text).join(" ");
-}
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { useDock } from "@/lib/dock";
 
 export function CopilotButton() {
-  const { isOpen, showLauncher, toggleDock, closeDock } = useDock();
-  const open = isOpen("copilot");
-  const [initial, setInitial] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]"); } catch { return []; }
-  });
   const [input, setInput] = useState("");
-  const [finalTranscript, setFinalTranscript] = useState("");
-  const speakRef = useRef<(text: string) => void>(() => {});
-  // Fala em streaming: cada frase completa da resposta vai para a voz assim que chega.
-  const spokenRef = useRef<{ id: string | null; offset: number; armed: boolean }>({ id: null, offset: 0, armed: false });
+  const [hidden, setHidden] = useState(false);
+  const [showReply, setShowReply] = useState(false);
+  const [brain, setLocalBrain] = useState<CopilotBrain>("gpt");
+  const { showLauncher } = useDock();
+  const { data: user } = useCurrentUser();
   const qc = useQueryClient();
-  const [orbHidden, setOrbHiddenState] = useState(false);
-  useEffect(() => { setOrbHiddenState(localStorage.getItem("copilot-orb-hidden") === "1"); }, []);
-  const setOrbHidden = (v: boolean) => { setOrbHiddenState(v); localStorage.setItem("copilot-orb-hidden", v ? "1" : "0"); };
-
-  // Token is read at request time — a token captured at first render was null and every command failed with 401.
-  const transport = useMemo(() => new DefaultChatTransport({
-    api: "/api/copilot",
-    headers: async (): Promise<Record<string, string>> => {
-      const { data } = await supabase.auth.getSession();
-      const t = data.session?.access_token;
-      return { "X-Copilot-Brain": getBrain(), ...(t ? { Authorization: `Bearer ${t}` } : {}) };
-    },
-  }), []);
-
-  const { messages, sendMessage, status, setMessages, error: chatError } = useChat({
-    messages: initial,
-    transport,
-    onFinish: ({ message }) => {
-      // Invalidate caches when any tool ran
-      const ranTool = message.parts.some((p: any) => p.type?.startsWith("tool-"));
-      if (ranTool) {
-        qc.invalidateQueries();
-      }
-      const sp = spokenRef.current;
-      if (sp.armed && (sp.id === null || sp.id === message.id)) {
-        const text = assistantText(message);
-        const rest = text.slice(sp.id === message.id ? sp.offset : 0);
-        if (rest.trim()) speakRef.current(rest);
-      }
-      spokenRef.current = { id: null, offset: 0, armed: false };
-    },
-  });
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(messages)); } catch {}
-    }
-  }, [messages]);
-
-  const handleTranscript = useCallback((text: string, final: boolean) => {
-    setInput(text);
-    if (final && text) setFinalTranscript(text);
-  }, []);
-  const voice = useVoice({ onTranscript: handleTranscript });
-  speakRef.current = voice.speak;
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }); }, [messages]);
-
+  const spoken = useRef({ id: "", offset: 0 });
+  const transport = useMemo(() => new DefaultChatTransport({ api: "/api/copilot", headers: async () => {
+    const { data } = await supabase.auth.getSession();
+    return { "X-Copilot-Brain": getBrain(), ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) };
+  } }), []);
+  const { messages, sendMessage, status, error, setMessages, stop } = useChat({ transport, onFinish: ({ message }) => {
+    if (message.parts.some(p => p.type.startsWith("tool-"))) void qc.invalidateQueries();
+  } });
   const busy = status === "submitted" || status === "streaming";
-
+  const voice = useVoice({ onTranscript: (text, final) => {
+    setInput(text);
+    if (final && text && !busy) { setShowReply(true); void sendMessage({ text }); setInput(""); }
+  } });
   useEffect(() => {
-    const sp = spokenRef.current;
-    if (!sp.armed || status !== "streaming") return;
-    const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return;
-    if (sp.id !== last.id) { sp.id = last.id; sp.offset = 0; }
-    const text = assistantText(last);
-    const pending = text.slice(sp.offset);
-    // Corta na última pontuação forte; a primeira frase sai rápido, as demais em blocos maiores.
-    const re = /[.!?…:;]\s|\n/g;
-    let cut = -1;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(pending))) cut = m.index + 1;
-    const min = sp.offset === 0 ? 12 : 40;
-    if (cut >= min) {
-      speakRef.current(pending.slice(0, cut));
-      sp.offset += cut;
-    }
-  }, [messages, status]);
-  const orbState = voice.state !== "idle" ? voice.state : busy ? "thinking" : "idle";
-
+    setLocalBrain(getBrain());
+    setHidden(localStorage.getItem("copilot-orb-hidden") === "1");
+    const update = () => setLocalBrain(getBrain());
+    window.addEventListener("copilot-brain", update);
+    return () => window.removeEventListener("copilot-brain", update);
+  }, []);
+  // Persist only completed messages, never write the growing stream on every token.
   useEffect(() => {
-    if (!finalTranscript || busy) return;
-    spokenRef.current = { id: null, offset: 0, armed: true };
-    sendMessage({ text: finalTranscript });
-    setFinalTranscript("");
-    setInput("");
-  }, [finalTranscript, busy, sendMessage]);
-
-  function handleSend(e: React.FormEvent) {
-    e.preventDefault();
-    if (!input.trim() || busy) return;
-    voice.unlockAudio();
-    spokenRef.current = { id: null, offset: 0, armed: true };
-    sendMessage({ text: input.trim() });
-    setInput("");
-  }
-
-  function newConversation() {
-    voice.stopSpeaking();
-    setMessages([]);
-    setInitial([]);
-    if (typeof window !== "undefined") localStorage.removeItem(STORAGE_KEY);
-  }
-
-  return (
-    <Sheet open={open} onOpenChange={(v) => (v ? toggleDock("copilot") : closeDock())}>
-      {showLauncher && !orbHidden && (
-        <div data-tour="copilot" className="fixed bottom-20 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-2 lg:bottom-5">
-          {(orbState !== "idle" || voice.error) && (
-            <div className="animate-rise max-w-sm truncate rounded-full border border-primary/25 bg-popover/80 px-4 py-1.5 text-xs text-foreground shadow-[var(--floating-shadow)] backdrop-blur-xl">
-              {voice.error && orbState === "idle" ? <span className="text-destructive">{voice.error}</span>
-                : orbState === "listening" ? "Ouvindo… pode pausar à vontade. Toque em Enviar quando terminar"
-                : orbState === "transcribing" ? "Entendendo o que você disse…"
-                : orbState === "thinking" ? (input ? `“${input}”` : "Executando…")
-                : "Respondendo…"}
-            </div>
-          )}
-          <div className="group flex items-center gap-1 rounded-full border border-border/60 bg-popover/50 p-1 pl-1 pr-2 shadow-[var(--floating-shadow)] backdrop-blur-xl">
-            <button
-              onClick={() => {
-                if (orbState === "listening") voice.stop();
-                else if (orbState === "speaking") voice.stopSpeaking();
-                else if (!voice.supported) toggleDock("copilot");
-                else if (orbState === "idle") void voice.start();
-              }}
-              onContextMenu={(e) => { e.preventDefault(); toggleDock("copilot"); }}
-              className="relative flex h-12 w-12 items-center justify-center rounded-full transition-transform duration-300 hover:scale-105 active:scale-95"
-              aria-label={orbState === "listening" ? "Parar de ouvir" : "Falar com o copiloto"}
-              title="Clique para falar · botão direito abre a conversa"
-            >
-              <VoiceOrb state={orbState} levelRef={voice.levelRef} size={48} />
-            </button>
-            {orbState === "listening" ? (
-              <>
-                <button onClick={() => voice.cancel()} className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive" aria-label="Cancelar fala" title="Cancelar"><X className="h-4 w-4" /></button>
-                <button onClick={() => voice.stop()} className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-[0_0_24px_-6px_var(--primary)] transition-transform hover:scale-[1.03]" aria-label="Confirmar fala"><Check className="h-3.5 w-3.5" />Enviar</button>
-              </>
-            ) : (<>
-            <button onClick={() => toggleDock("copilot")} className="rounded-full p-1.5 text-muted-foreground transition-colors hover:text-foreground" aria-label="Abrir conversa"><MessageSquare className="h-3.5 w-3.5" /></button>
-            <button onClick={() => setOrbHidden(true)} className="rounded-full p-1.5 text-muted-foreground transition-colors hover:text-foreground" aria-label="Ocultar bolinha"><X className="h-3.5 w-3.5" /></button>
-            </>)}
-          </div>
-        </div>
-      )}
-      {showLauncher && orbHidden && (
-        <button onClick={() => setOrbHidden(false)} className="fixed bottom-3 left-1/2 z-40 h-1.5 w-12 -translate-x-1/2 rounded-full bg-primary/60 shadow-[0_0_16px_var(--primary)] transition hover:bg-primary" aria-label="Mostrar copiloto" />
-      )}
-      <SheetContent side="right" className="flex w-full flex-col p-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border p-4">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" />Copiloto</SheetTitle>
-            <Button variant="ghost" size="sm" onClick={newConversation} title="Nova conversa">
-              <Plus className="h-4 w-4" />
-            </Button>
-          </div>
-        </SheetHeader>
-
-        <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
-          {messages.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border p-4 text-xs text-muted-foreground">
-              <p className="mb-2 font-medium text-foreground">Peça ao copiloto:</p>
-              <ul className="space-y-1">
-                <li>• "Cria cliente Ana Silva plano 10 vídeos por Drive"</li>
-                <li>• "Novo vídeo pra Bruna: bastidores festa"</li>
-                <li>• "3 tarefas pra hoje: revisar contrato, ligar João, roteiro Instagram"</li>
-                <li>• "Quantos vídeos em edição temos agora?"</li>
-              </ul>
-            </div>
-          )}
-          {messages.map((m) => (
-            <div key={m.id} className={cn("flex gap-2", m.role === "user" && "flex-row-reverse")}>
-              <div className={cn(
-                "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted/60",
-              )}>
-                {m.parts.map((part: any, i: number) => {
-                  if (part.type === "text") {
-                    return (
-                      <div key={i} className="prose prose-sm prose-invert max-w-none [&_p]:my-1 [&_ul]:my-1">
-                        <ReactMarkdown>{part.text}</ReactMarkdown>
-                      </div>
-                    );
-                  }
-                  if (part.type === "reasoning" && part.text) {
-                    return <details key={i} className="mb-2 text-[11px] text-muted-foreground"><summary className="cursor-pointer">Raciocínio</summary><p className="mt-1 whitespace-pre-wrap">{part.text}</p></details>;
-                  }
-                  if (part.type?.startsWith("tool-")) {
-                    const name = part.type.slice(5);
-                    const state = part.state;
-                    if (name === "plan_video_batch" && state === "output-available" && part.output?.needs_confirmation) {
-                      const plan = part.output.plan ?? [];
-                      const first = plan[0] ?? {};
-                      return (
-                        <div key={i} className="mt-2 rounded-md border border-primary/30 bg-primary/5 p-3 text-xs">
-                          <p className="font-semibold text-foreground">Confirmar nova leva</p>
-                          <p className="mt-1 text-muted-foreground">{plan.length} vídeos · {part.output.brand ?? part.output.client} · {first.due_date ?? "sem data"}{first.due_time ? ` às ${String(first.due_time).slice(0, 5)}` : ""} · {first.status ?? "recebido"}</p>
-                          <div className="mt-3 flex gap-2">
-                            <Button size="sm" onClick={() => sendMessage({ text: `Confirmo a criação da leva ${part.output.batch_label ?? "planejada"}.` })} disabled={busy}><Check className="h-3.5 w-3.5" />Confirmar</Button>
-                            <Button size="sm" variant="ghost" onClick={() => sendMessage({ text: "Cancelo essa criação." })} disabled={busy}><X className="h-3.5 w-3.5" />Cancelar</Button>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div key={i} className="mt-1 flex items-center gap-1.5 text-[11px] opacity-80">
-                        {state === "output-available" ? <Check className="h-3 w-3 text-[oklch(0.68_0.16_150)]" /> :
-                         state === "output-error" ? <AlertCircle className="h-3 w-3 text-destructive" /> :
-                         <Wrench className="h-3 w-3 animate-pulse" />}
-                        <span className="font-mono">{name}</span>
-                      </div>
-                    );
-                  }
-                  return null;
-                })}
-              </div>
-            </div>
-          ))}
-          {chatError && !busy && (
-            <div className="flex items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />{/402|cr[eé]dit/i.test(chatError.message) ? "Créditos de IA esgotados." : /401/.test(chatError.message) ? "Sessão expirada, entre novamente." : "Não consegui executar agora. Tente de novo."}
-            </div>
-          )}
-          {busy && (
-            <div className="flex gap-2">
-              <div className="rounded-2xl bg-muted/60 px-3 py-2">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-              </div>
-            </div>
-          )}
-        </div>
-
-        <form onSubmit={handleSend} className="border-t border-border p-3">
-          <div className="flex gap-2">
-            <Input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Peça algo ao copiloto…"
-              disabled={busy}
-              autoFocus
-            />
-            {voice.supported && (
-              <Button
-                type="button"
-                size="icon"
-                variant={voice.listening ? "destructive" : "outline"}
-                onClick={voice.listening ? voice.stop : voice.start}
-                disabled={busy}
-                title={voice.listening ? "Parar gravação" : "Falar com o copiloto"}
-                aria-label={voice.listening ? "Parar gravação" : "Falar com o copiloto"}
-              >
-                {voice.listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-              </Button>
-            )}
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={() => voice.setVoiceEnabled(!voice.voiceEnabled)}
-              title={voice.voiceEnabled ? "Silenciar respostas" : "Ativar respostas por voz"}
-              aria-label={voice.voiceEnabled ? "Silenciar respostas" : "Ativar respostas por voz"}
-            >
-              {voice.voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </Button>
-            <Button type="submit" size="icon" disabled={busy || !input.trim()}>
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </form>
-      </SheetContent>
-    </Sheet>
-  );
+    if (!user?.id || busy || messages.length === 0) return;
+    localStorage.setItem(`af-copilot-${user.id}`, JSON.stringify(messages.slice(-30)));
+  }, [messages, busy, user?.id]);
+  useEffect(() => {
+    if (!user?.id) return;
+    try { const raw = localStorage.getItem(`af-copilot-${user.id}`); if (raw) setMessages(JSON.parse(raw)); } catch { /* damaged history */ }
+  }, [user?.id, setMessages]);
+  const last = messages.filter(m => m.role === "assistant").at(-1);
+  const text = last?.parts.filter(p => p.type === "text").map(p => p.type === "text" ? p.text : "").join(" ") ?? "";
+  useEffect(() => {
+    if (!showReply || !last || !voice.voiceEnabled) return;
+    if (spoken.current.id !== last.id) spoken.current = { id: last.id, offset: 0 };
+    const pending = text.slice(spoken.current.offset);
+    const end = busy ? Math.max(pending.lastIndexOf(". "), pending.lastIndexOf("! "), pending.lastIndexOf("? ")) + 1 : pending.length;
+    if (end > 0) { voice.speak(pending.slice(0, end)); spoken.current.offset += end; }
+  }, [text, busy, showReply, last?.id, voice.speak, voice.voiceEnabled]);
+  const hide = () => { setHidden(true); localStorage.setItem("copilot-orb-hidden", "1"); };
+  if (!showLauncher) return null;
+  if (hidden) return <Button className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 lg:bottom-4" variant="outline" size="sm" onClick={() => { setHidden(false); localStorage.setItem("copilot-orb-hidden", "0"); }}><Sparkles className="h-4 w-4" />Copiloto</Button>;
+  return <div data-tour="copilot" className="fixed bottom-20 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 space-y-2 lg:bottom-4">
+    {showReply && (text || busy || error || voice.error) && <div role="status" className="max-h-48 overflow-y-auto rounded-lg border border-border bg-popover px-4 py-3 shadow-[var(--floating-shadow)]">
+      <div className="flex items-start gap-3"><p className="min-w-0 flex-1 whitespace-pre-wrap text-sm">{error ? "Não consegui executar. Confira sua conexão ou os créditos de IA e tente novamente." : voice.error ?? (text || "Executando…")}</p><Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" aria-label="Fechar resposta" onClick={() => setShowReply(false)}><X className="h-3.5 w-3.5" /></Button></div>
+      {busy && <Loader2 className="mt-2 h-4 w-4 animate-spin text-primary" />}
+    </div>}
+    <form className="flex min-w-0 items-center gap-1 rounded-lg border border-border bg-popover p-2 shadow-[var(--floating-shadow)]" onSubmit={e => { e.preventDefault(); if (!input.trim() || busy) return; voice.unlockAudio(); setShowReply(true); void sendMessage({ text: input.trim() }); setInput(""); }}>
+      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" disabled={busy || voice.state === "transcribing"} aria-label={voice.listening ? "Confirmar fala" : "Falar com o copiloto"} title={voice.listening ? "Confirmar fala" : "Falar"} onClick={() => { setShowReply(true); if (voice.listening) voice.stop(); else if (voice.state === "speaking") voice.stopSpeaking(); else void voice.start(); }}>
+        <VoiceOrb state={busy ? "thinking" : voice.state} levelRef={voice.levelRef} size={32} />
+      </Button>
+      {voice.listening ? <div className="flex min-w-0 flex-1 items-center gap-2"><span className="min-w-0 flex-1 text-xs text-muted-foreground">Ouvindo…</span><Button type="button" size="sm" variant="ghost" onClick={voice.cancel} aria-label="Cancelar fala"><X className="h-4 w-4" /></Button><Button type="button" size="sm" onClick={voice.stop}><Check className="h-4 w-4" />Enviar</Button></div> : <Input aria-label="Comando do copiloto" className="min-w-0 flex-1 border-0 bg-transparent shadow-none" value={input} onChange={e => setInput(e.target.value)} placeholder="O que você precisa fazer?" disabled={busy} />}
+      <select aria-label="Inteligência do copiloto" title="Escolher IA" value={brain} className="h-8 max-w-24 shrink-0 px-2 text-[11px]" onChange={e => { const next = e.target.value === "claude" ? "claude" : "gpt"; setBrain(next); setLocalBrain(next); }}><option value="gpt">ChatGPT</option><option value="claude">Claude</option></select>
+      <Button type="button" variant="ghost" size="icon" className="hidden h-8 w-8 shrink-0 sm:flex" aria-label={voice.voiceEnabled ? "Silenciar voz" : "Ativar voz"} title="Respostas por voz" onClick={() => voice.setVoiceEnabled(!voice.voiceEnabled)}>{voice.voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
+      <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Conectar Claude ou OpenAI" aria-label="Conectar Claude ou OpenAI"><Link to="/configuracoes" search={{ tab: "copilot" }}><Settings className="h-4 w-4" /></Link></Button>
+      {busy ? <Button type="button" size="icon" className="h-8 w-8 shrink-0" aria-label="Parar resposta" onClick={() => { void stop(); voice.stopSpeaking(); }}><Square className="h-3.5 w-3.5" /></Button> : !voice.listening && <Button type="submit" size="icon" className="h-8 w-8 shrink-0" disabled={!input.trim()} aria-label="Enviar comando"><Send className="h-4 w-4" /></Button>}
+      <Button type="button" variant="ghost" size="icon" className="hidden h-8 w-8 shrink-0 sm:flex" aria-label="Ocultar copiloto" title="Ocultar" onClick={hide}><X className="h-3.5 w-3.5" /></Button>
+    </form>
+  </div>;
 }

@@ -59,6 +59,7 @@
 /* Dark by default — this is a management suite */
 :root {
   --radius: 0.75rem;
+  --glow-strength: 0.45;
   --background: oklch(0.1 0.008 270);
   --foreground: oklch(0.98 0.005 260);
   --card: oklch(0.15 0.025 242 / 70%);
@@ -441,7 +442,7 @@
     radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--violet) 13%, transparent), transparent 60%),
     radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--primary) 10%, transparent), transparent 70%);
 }
-:is(.card-ref, .card-featured, .panel-landing, .panel-apple, [data-spot]):hover::before { opacity: 1; }
+:is(.card-ref, .card-featured, .panel-landing, .panel-apple, [data-spot]):hover::before { opacity: var(--glow-strength); }
 :is(.card-ref, .card-featured, .panel-landing, .panel-apple, [data-spot]) {
   transition: border-color 0.3s ease, transform 0.3s ease;
 }
@@ -515,7 +516,7 @@
   transition: opacity 0.3s ease;
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--violet) 10%, transparent), color-mix(in oklab, var(--primary) 4%, transparent) 45%, transparent 70%);
 }
-:where(main) :where(.border.rounded-lg, .border.rounded-xl, .border.rounded-2xl):not(input, textarea, select):hover::before { opacity: 1; }
+:where(main) :where(.border.rounded-lg, .border.rounded-xl, .border.rounded-2xl):not(input, textarea, select):hover::before { opacity: var(--glow-strength); }
 
 /* ---------- Vida no app: faixa de luz no topo + brilho do quadro ---------- */
 .app-aurora {
@@ -600,3 +601,21 @@
 @keyframes drag-lift { from { transform: scale(1) rotate(0); } to { transform: scale(1.04) rotate(-2deg); } }
 .drag-ghost { animation: drag-lift 160ms cubic-bezier(.2,.8,.2,1) forwards; box-shadow: 0 24px 48px -16px rgb(0 0 0 / .55), 0 0 0 1px var(--primary); cursor: grabbing; }
 .drop-target { background: color-mix(in oklch, var(--primary) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--primary) 45%, transparent); transition: background 150ms ease, box-shadow 150ms ease; }
+
+/* Shared performance preferences. Keep drag transforms and selection feedback intact. */
+:root.quick-motion *, :root.quick-motion *::before, :root.quick-motion *::after { transition-duration: 80ms !important; }
+:root.quick-motion .ambient-lights::before, :root.quick-motion .ambient-lights::after { animation: none; will-change: auto; }
+.app-aurora, .ambient-lights, .cursor-glow { opacity: var(--glow-strength); }
+:root.no-spotlight .cursor-glow { display: none; }
+:root.no-spotlight :is(.card-ref, .card-featured, .panel-landing, .panel-apple, [data-spot])::before,
+:root.no-spotlight main :is(.border.rounded-lg, .border.rounded-xl, .border.rounded-2xl)::before { display: none; }
+:root.no-glow :is(.app-aurora, .ambient-lights, .cursor-glow, .app-horizon, .eclipse-glow, .hero-rays) { display: none; }
+:root.no-glow :is(.card-ref, .card-featured, .app-frame-glow, .btn-cta) { box-shadow: var(--glass-shadow); }
+:root.no-glow .app-main { background: var(--landing-bg); }
+:root.light-glass :is(.glass-apple, .glass-card, .glass-surface, .surface, .control-surface, .panel-apple, .panel-landing, .floating-glass, [class*="backdrop-blur"]) { backdrop-filter: none !important; }
+:root.light-glass :is([role="dialog"], [role="menu"], [data-radix-popper-content-wrapper] > *) { background-color: var(--popover); }
+:root.light-glass .app-frame-glow { box-shadow: var(--glass-shadow); }
+[data-vid] { contain: layout style; }
+:root.compact-ui .app-main > div { padding: 1rem; }
+:root.compact-ui [data-vid] { padding: .5rem; }
+@media (prefers-reduced-motion: reduce) { .ambient-lights::before, .ambient-lights::after { animation: none; will-change: auto; } }

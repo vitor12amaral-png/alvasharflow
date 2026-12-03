@@ -1,3 +1,4 @@
+import { AdjustableSection } from "@/components/adjustable-section";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -25,6 +26,8 @@ export const Route = createFileRoute("/_authenticated/financeiro")({
       { name: "description", content: "Receita prevista, entregue e uso dos pacotes de cada cliente." },
       { property: "og:title", content: "Financeiro — AlvasharFlow" },
       { property: "og:description", content: "Receita prevista, entregue e uso dos pacotes de cada cliente." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
 });
@@ -83,7 +86,7 @@ function FinanceiroPage() {
         <StatCard label="Pacotes ativos" value={formatBRL(recurring)} note={`${active.length} ativos`} icon={DollarSign} footer="Receita recorrente dos pacotes" />
       </div>
 
-      <MonthlyBars className="mt-3" metric="revenue" title="Faturamento por mês" points={(() => {
+      <AdjustableSection id="finance-history" title="Histórico de faturamento"><MonthlyBars metric="revenue" title="Faturamento por mês" points={(() => {
         const base = buildMonthlySeries(videos, ym, 6);
         return base.map((pt, i) => {
           const revenue = monthFinance(videos, pt.ym, packages, clients).forecast;
@@ -91,7 +94,7 @@ function FinanceiroPage() {
           const delta = i > 0 && prevRev > 0 ? Math.round(((revenue - prevRev) / prevRev) * 100) : null;
           return { ...pt, revenue, delta, tone: revenue === 0 ? "neutral" as const : delta !== null && delta < 0 ? "bad" as const : "good" as const };
         });
-      })()} />
+      })()} /></AdjustableSection>
 
       <Card className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-3 p-4">
         <div className="flex items-center gap-2">

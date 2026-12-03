@@ -1,3 +1,4 @@
+import { createOpenAI } from "@ai-sdk/openai";
 import { createFileRoute } from "@tanstack/react-router";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { parseBrain } from "@/lib/copilot-model";
@@ -757,6 +758,8 @@ export const Route = createFileRoute("/api/copilot")({
 
         const initialRunId = getLovableAiGatewayRunId(request);
         const brain = parseBrain(request.headers.get("X-Copilot-Brain"));
+        const { readProviderKey } = await import("@/lib/ai-connections.server");
+        const ownKey = await readProviderKey(userId, brain);
         const gateway = brain === "claude" ? createLovableAiGatewayRunIdFetch(initialRunId) : createLovableResponsesProvider(key, initialRunId);
         const today = new Date().toISOString().slice(0, 10);
         const system = `Você é o Copiloto do AlvasharFlow — sistema de gestão para creators, filmmakers e editores de vídeo. Data de hoje: ${today}. Usuário: ${profile?.full_name ?? "editor"} (papel: ${wsRole}).
@@ -781,21 +784,21 @@ ${memoryText || "Nenhum ainda."}`;
 
         const anthropic = brain === "claude"
           ? createAnthropic({
-              baseURL: "https://ai.gateway.lovable.dev/v1",
-              apiKey: key,
+              baseURL: ownKey ? "https://api.anthropic.com/v1" : "https://ai.gateway.lovable.dev/v1",
+              apiKey: ownKey ?? key,
               headers: { "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-              fetch: (gateway as ReturnType<typeof createLovableAiGatewayRunIdFetch>).fetch,
+              fetch: ownKey ? fetch : (gateway as ReturnType<typeof createLovableAiGatewayRunIdFetch>).fetch,
             })
           : null;
         const result = streamText({
           model: anthropic
-            ? (anthropic("anthropic/claude-sonnet-5") as unknown as Parameters<typeof streamText>[0]["model"])
-            : (gateway as ReturnType<typeof createLovableResponsesProvider>).responses("openai/gpt-6-astra"),
+            ? (anthropic(ownKey ? "claude-sonnet-4-5" : "anthropic/claude-sonnet-5") as unknown as Parameters<typeof streamText>[0]["model"])
+            : ownKey ? createOpenAI({ apiKey: ownKey }).responses("gpt-4.1") : (gateway as ReturnType<typeof createLovableResponsesProvider>).responses("openai/gpt-6-astra"),
           system,
           messages: await convertToModelMessages(body.messages),
           tools,
-          maxRetries: anthropic ? 0 : undefined,
-          providerOptions: anthropic
+          maxRetries: 0,
+          providerOptions: ownKey ? {} : anthropic
             ? { anthropic: { thinking: { type: "disabled" } } }
             : {
                 openai: {
@@ -817,7 +820,7 @@ ${memoryText || "Nenhum ainda."}`;
           },
         });
 
-        return withLovableAiGatewayRunIdHeader(response, gateway);
+        return ownKey ? response : withLovableAiGatewayRunIdHeader(response, gateway);
       },
     },
   },

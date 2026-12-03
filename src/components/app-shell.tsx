@@ -22,7 +22,6 @@ import { PackageAlertsBell } from "@/components/package-alerts";
 import { NotificationCenter } from "@/components/notification-center";
 import { CommandPalette } from "@/components/command-palette";
 import { useServerFn } from "@tanstack/react-start";
-import { dispatchMyWhatsappAlerts } from "@/lib/whatsapp-alerts.functions";
 import { amIPlatformOwner } from "@/lib/platform.functions";
 import { TrialBanner, TrialExpired } from "@/components/trial-gate";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +37,6 @@ const NAV_GROUPS: NavGroup[] = [
   { id: "clientes", label: "Clientes", icon: Users, items: [
     { to: "/clientes", label: "Clientes", icon: Users },
     { to: "/leads", label: "Leads", icon: Sparkles },
-    { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
   ] },
   { id: "trabalho", label: "Trabalho", icon: Kanban, items: [
     { to: "/workflow", label: "Workflow", icon: Kanban },
@@ -182,16 +180,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     setOpenGroups(next);
   }, [location.pathname]);
 
-  // Dispara avisos pendentes por WhatsApp (respeita as preferências do usuário).
-  const dispatchAlerts = useServerFn(dispatchMyWhatsappAlerts);
-  useEffect(() => {
-    if (!user) return;
-    const run = () => { void dispatchAlerts({}).catch(() => {}); };
-    run();
-    const id = setInterval(run, 5 * 60 * 1000);
-    return () => clearInterval(id);
-  }, [user?.id]);
-
   // Painel de contas aparece só para o dono da plataforma.
   const checkOwner = useServerFn(amIPlatformOwner);
   const { data: ownerCheck } = useQuery({
@@ -325,7 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Moldura de vidro, igual ao mockup da landing */}
-      <div className="relative z-10 mx-auto max-w-7xl px-2 pb-24 pt-6 md:px-6 md:pb-10">
+      <div className="relative z-10 mx-auto max-w-7xl px-2 pb-24 pt-6 md:px-6 md:pb-28">
         <div className="rounded-[26px] border border-foreground/[0.08] bg-landing/40 p-1.5 backdrop-blur-xl app-frame-glow">
           <main className="app-main min-h-[calc(100vh-8rem)] rounded-[20px] border border-foreground/[0.06]">{children}</main>
         </div>

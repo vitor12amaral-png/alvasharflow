@@ -1,3 +1,4 @@
+import { readPrefs } from "@/hooks/use-preferences";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SpeechQueue, cleanForSpeech } from "@/lib/speech-player";
@@ -192,9 +193,9 @@ export function useVoice({ onTranscript }: { onTranscript: (text: string, final:
   /** Adds a sentence to the neural voice queue; plays in order, starting immediately. */
   const speak = useCallback((text: string) => {
     if (!voiceEnabled || !text.trim()) return;
-    // Sem custo: usa sempre a voz do aparelho (não gasta créditos de IA).
-    browserSpeak(text);
-  }, [voiceEnabled, browserSpeak]);
+    if (readPrefs().voiceProvider === "openai") getQueue().enqueue(text);
+    else browserSpeak(text);
+  }, [voiceEnabled, browserSpeak, getQueue]);
 
   const unlockAudio = useCallback(() => getQueue().unlock(), [getQueue]);
 

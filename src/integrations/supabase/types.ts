@@ -1066,6 +1066,36 @@ export type Database = {
           },
         ]
       }
+      personal_ai_connections: {
+        Row: {
+          encrypted_key: string
+          provider: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          encrypted_key: string
+          provider: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          encrypted_key?: string
+          provider?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "personal_ai_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           avatar_url: string | null

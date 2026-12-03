@@ -1,3 +1,4 @@
+import { AdjustableSection } from "@/components/adjustable-section";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -710,7 +711,7 @@ function WorkflowBoard({ clientId, clients, primaryView, initialVideoId, openNew
             </div>
           }
         />
-        <MonthStats videos={currentMonthVideos} allVideos={allVideos ?? []} ym={ym} priceByClient={priceByClient ?? {}} />
+        <AdjustableSection id="workflow-performance" title="Desempenho do mês"><MonthStats videos={currentMonthVideos} allVideos={allVideos ?? []} ym={ym} priceByClient={priceByClient ?? {}} /></AdjustableSection>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
           <Segmented
             value={primaryView}

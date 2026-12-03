@@ -1,8 +1,10 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
+import { usePreferences } from "@/hooks/use-preferences";
 import type { VoiceState } from "@/hooks/use-voice";
 
 /** Living orb: a glowing core wrapped by translucent sine-wave ribbons that react to voice level. */
 export function VoiceOrb({ state, levelRef, size = 72 }: { state: VoiceState | "thinking"; levelRef: MutableRefObject<number>; size?: number }) {
+  const { prefs } = usePreferences();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -10,11 +12,12 @@ export function VoiceOrb({ state, levelRef, size = 72 }: { state: VoiceState | "
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = size * 2.2;
     canvas.width = W * dpr;
     canvas.height = W * dpr;
-    const g = canvas.getContext("2d")!;
+    const g = canvas.getContext("2d");
+    if (!g) return;
     g.scale(dpr, dpr);
     const css = getComputedStyle(document.documentElement);
     const c1 = css.getPropertyValue("--primary").trim() || "oklch(0.72 0.13 212)";
@@ -34,7 +37,7 @@ export function VoiceOrb({ state, levelRef, size = 72 }: { state: VoiceState | "
       // halo
       const halo = g.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * (1.9 + smooth));
       halo.addColorStop(0, c2); halo.addColorStop(1, "transparent");
-      g.globalAlpha = 0.35 + smooth * 0.4;
+      g.globalAlpha = (0.35 + smooth * 0.4) * prefs.glow;
       g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 2.4, 0, Math.PI * 2); g.fill();
 
       // core sphere
@@ -81,11 +84,13 @@ export function VoiceOrb({ state, levelRef, size = 72 }: { state: VoiceState | "
         g.strokeStyle = c1; g.globalAlpha = 0.18 + smooth * 0.4 - r * 0.08; g.lineWidth = 1; g.stroke();
       }
       g.globalAlpha = 1;
-      raf = requestAnimationFrame(draw);
+      if (state !== "idle" && !prefs.reduceMotion && prefs.motion !== "off" && !document.hidden) raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [size, levelRef]);
+    const resume = () => { cancelAnimationFrame(raf); if (!document.hidden) draw(); };
+    document.addEventListener("visibilitychange", resume);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", resume); };
+  }, [size, levelRef, state, prefs.glow, prefs.reduceMotion, prefs.motion, prefs.template]);
 
   return <canvas ref={canvasRef} style={{ width: size * 2.2, height: size * 2.2, margin: -size * 0.6 }} className="pointer-events-none" aria-hidden />;
 }

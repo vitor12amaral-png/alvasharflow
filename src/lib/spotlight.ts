@@ -7,7 +7,7 @@ export function installSpotlight(): () => void {
   const apply = () => {
     frame = 0;
     const e = last;
-    if (!e) return;
+    if (!e || document.hidden || document.documentElement.classList.contains("no-spotlight")) return;
     document.documentElement.style.setProperty("--gx", `${e.clientX}px`);
     document.documentElement.style.setProperty("--gy", `${e.clientY}px`);
     const target = (e.target as Element | null)?.closest?.(SELECTOR) as HTMLElement | null;
@@ -18,6 +18,7 @@ export function installSpotlight(): () => void {
     }
   };
   const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || document.hidden || document.documentElement.classList.contains("no-spotlight")) return;
     last = e;
     if (!frame) frame = requestAnimationFrame(apply);
   };

@@ -1,3 +1,4 @@
+import { readPrefs } from "@/hooks/use-preferences";
 import { createParser } from "eventsource-parser";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -102,7 +103,8 @@ export class SpeechQueue {
     const gen = this.generation;
     try {
       while (this.queue.length && gen === this.generation) {
-        const text = this.queue.shift()!;
+        const text = this.queue.shift();
+        if (!text) continue;
         try {
           await this.synthesize(text, gen);
         } catch (e) {
@@ -125,16 +127,43 @@ export class SpeechQueue {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     this.controller = new AbortController();
-    const res = await fetch("/api/tts", {
+    const prefs = readPrefs();
+    const ownVoice = prefs.voiceProvider === "openai";
+    const res = await fetch(ownVoice ? "/api/voice-openai" : "/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, voice: prefs.openaiVoice }),
       signal: this.controller.signal,
     });
     if (!res.ok || !res.body) throw new Error(`TTS ${res.status}`);
     let pending = new Uint8Array(0);
     let done = false;
     let played = 0;
+    const schedule = (incoming: Uint8Array) => {
+      if (gen !== this.generation) return;
+      const decoded = decodePCM(pending, incoming);
+      pending = new Uint8Array(decoded.pending);
+      if (!decoded.samples.length || !this.analyser) return;
+      played += decoded.samples.length;
+      const buffer = ctx.createBuffer(1, decoded.samples.length, SAMPLE_RATE);
+      buffer.copyToChannel(decoded.samples, 0);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.analyser);
+      this.sources.add(source);
+      source.onended = () => { this.sources.delete(source); this.settle(); };
+      this.playhead = Math.max(this.playhead, ctx.currentTime + 0.05);
+      source.start(this.playhead);
+      this.playhead += buffer.duration;
+    };
+    if (ownVoice) {
+      const reader = res.body.getReader();
+      try {
+        while (true) { const next = await reader.read(); if (next.done) break; schedule(next.value); }
+      } finally { reader.releaseLock(); }
+      if (gen === this.generation && !played) throw new Error("Incomplete speech");
+      return;
+    }
     const parser = createParser({
       onEvent: (event) => {
         if (gen !== this.generation) return;
@@ -142,20 +171,7 @@ export class SpeechQueue {
         if (payload.type === "error" || payload.error) throw new Error("Speech failed");
         if (payload.type === "speech.audio.done") { done = true; return; }
         if (payload.type !== "speech.audio.delta" || !payload.audio) return;
-        const decoded = decodePCM(pending, Uint8Array.from(atob(payload.audio), (c) => c.charCodeAt(0)));
-        pending = new Uint8Array(decoded.pending);
-        if (!decoded.samples.length) return;
-        played += decoded.samples.length;
-        const buffer = ctx.createBuffer(1, decoded.samples.length, SAMPLE_RATE);
-        buffer.copyToChannel(decoded.samples, 0);
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.connect(this.analyser!);
-        this.sources.add(source);
-        source.onended = () => { this.sources.delete(source); this.settle(); };
-        this.playhead = Math.max(this.playhead, ctx.currentTime + 0.05);
-        source.start(this.playhead);
-        this.playhead += buffer.duration;
+        schedule(Uint8Array.from(atob(payload.audio), (c) => c.charCodeAt(0)));
       },
     });
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

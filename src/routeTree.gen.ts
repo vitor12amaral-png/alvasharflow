@@ -37,6 +37,7 @@ import { Route as AuthenticatedWorkflowRouteImport } from './routes/_authenticat
 import { Route as ApiCopilotRouteImport } from './routes/api/copilot'
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ApiTtsRouteImport } from './routes/api/tts'
+import { Route as ApiVoiceOpenaiRouteImport } from './routes/api/voice-openai'
 import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as OnboardingTokenRouteImport } from './routes/onboarding.$token'
 import { Route as PortalTokenRouteImport } from './routes/portal.$token'
@@ -188,6 +189,11 @@ const ApiTtsRoute = ApiTtsRouteImport.update({
   path: '/api/tts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiVoiceOpenaiRoute = ApiVoiceOpenaiRouteImport.update({
+  id: '/api/voice-openai',
+  path: '/api/voice-openai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ConviteTokenRoute = ConviteTokenRouteImport.update({
   id: '/convite/$token',
   path: '/convite/$token',
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/api/copilot': typeof ApiCopilotRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-openai': typeof ApiVoiceOpenaiRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/onboarding/$token': typeof OnboardingTokenRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -290,6 +297,7 @@ export interface FileRoutesByTo {
   '/api/copilot': typeof ApiCopilotRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-openai': typeof ApiVoiceOpenaiRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/onboarding/$token': typeof OnboardingTokenRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -328,6 +336,7 @@ export interface FileRoutesById {
   '/api/copilot': typeof ApiCopilotRoute
   '/api/transcribe': typeof ApiTranscribeRoute
   '/api/tts': typeof ApiTtsRoute
+  '/api/voice-openai': typeof ApiVoiceOpenaiRoute
   '/convite/$token': typeof ConviteTokenRoute
   '/onboarding/$token': typeof OnboardingTokenRoute
   '/portal/$token': typeof PortalTokenRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-openai'
     | '/convite/$token'
     | '/onboarding/$token'
     | '/portal/$token'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-openai'
     | '/convite/$token'
     | '/onboarding/$token'
     | '/portal/$token'
@@ -439,6 +450,7 @@ export interface FileRouteTypes {
     | '/api/copilot'
     | '/api/transcribe'
     | '/api/tts'
+    | '/api/voice-openai'
     | '/convite/$token'
     | '/onboarding/$token'
     | '/portal/$token'
@@ -459,6 +471,7 @@ export interface RootRouteChildren {
   ApiCopilotRoute: typeof ApiCopilotRoute
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ApiTtsRoute: typeof ApiTtsRoute
+  ApiVoiceOpenaiRoute: typeof ApiVoiceOpenaiRoute
   ConviteTokenRoute: typeof ConviteTokenRoute
   OnboardingTokenRoute: typeof OnboardingTokenRoute
   PortalTokenRoute: typeof PortalTokenRoute
@@ -665,6 +678,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTtsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/voice-openai': {
+      id: '/api/voice-openai'
+      path: '/api/voice-openai'
+      fullPath: '/api/voice-openai'
+      preLoaderRoute: typeof ApiVoiceOpenaiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/convite/$token': {
       id: '/convite/$token'
       path: '/convite/$token'
@@ -776,6 +796,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCopilotRoute: ApiCopilotRoute,
   ApiTranscribeRoute: ApiTranscribeRoute,
   ApiTtsRoute: ApiTtsRoute,
+  ApiVoiceOpenaiRoute: ApiVoiceOpenaiRoute,
   ConviteTokenRoute: ConviteTokenRoute,
   OnboardingTokenRoute: OnboardingTokenRoute,
   PortalTokenRoute: PortalTokenRoute,

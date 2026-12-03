@@ -7,6 +7,12 @@ const KEY = "alvashar-prefs";
 export type Preferences = {
   /** Sons de interface ligados. */
   sound: boolean;
+  voiceProvider: "device" | "openai";
+  openaiVoice: string;
+  glow: number;
+  spotlight: boolean;
+  motion: "fluid" | "quick" | "off";
+  glass: "full" | "light";
   /** 0 a 1 */
   volume: number;
   /** Reduz/remove animações e transições. */
@@ -25,6 +31,12 @@ export type Preferences = {
 
 export const DEFAULT_PREFS: Preferences = {
   sound: true,
+  voiceProvider: "device",
+  openaiVoice: "nova",
+  glow: 0.45,
+  spotlight: true,
+  motion: "quick",
+  glass: "light",
   volume: 0.5,
   reduceMotion: false,
   density: "confortavel",
@@ -55,7 +67,12 @@ function persist(p: Preferences) {
 export function applyPrefs(p: Preferences) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.classList.toggle("reduce-motion", p.reduceMotion);
+  root.classList.toggle("reduce-motion", p.reduceMotion || p.motion === "off");
+  root.classList.toggle("quick-motion", p.motion === "quick");
+  root.classList.toggle("light-glass", p.glass === "light");
+  root.classList.toggle("no-spotlight", !p.spotlight || p.glow === 0);
+  root.classList.toggle("no-glow", p.glow === 0);
+  root.style.setProperty("--glow-strength", String(Math.max(0, Math.min(1, p.glow))));
   root.classList.toggle("compact-ui", p.density === "compacto");
   root.classList.toggle("high-contrast", p.highContrast);
   setSfxEnabled(p.sound, { silent: true });

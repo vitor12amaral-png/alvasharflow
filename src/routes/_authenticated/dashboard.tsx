@@ -1,3 +1,4 @@
+import { AdjustableSection } from "@/components/adjustable-section";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -159,7 +160,7 @@ function DashboardPage() {
         ))}
       </div>
 
-      <MonthlyBars className="mt-3" points={buildMonthlySeries(videos, ym, 6)} title="Entregas por mês" />
+      <AdjustableSection id="dashboard-history" title="Histórico de entregas"><MonthlyBars points={buildMonthlySeries(videos, ym, 6)} title="Entregas por mês" /></AdjustableSection>
 
       {/* Levas + Entregas */}
       <div className="mt-3 grid gap-3 lg:grid-cols-5">
