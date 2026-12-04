@@ -1,18 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight, Check, Mic, Layers3, Users, CalendarClock, ChevronRight, ChevronDown, Film, Kanban, Timer,
-  TrendingUp, TrendingDown, Bell, Wallet, FolderOpen, Clapperboard, Sparkle, UserPlus, BarChart3, Gauge,
+  Bell, Wallet, FolderOpen, Clapperboard, Sparkle, UserPlus, BarChart3, Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ANNUAL_MONTHLY, ANNUAL_TOTAL, LAUNCH_MONTHS, MONTHLY_LAUNCH, MONTHLY_REGULAR } from "@/lib/subscription-plans";
 
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
       { title: "AlvasharFlow — Organize clientes e entregas de vídeo" },
-      { name: "description", content: "Para editores e agências de vídeo: clientes, levas, prazos e entregas do mês em um só quadro. Teste grátis por 30 dias." },
+      { name: "description", content: "Clientes, levas, revisão de vídeos e copiloto em um só lugar. Lançamento a partir de R$ 39,90 por mês." },
       { property: "og:title", content: "AlvasharFlow — Organize clientes e entregas de vídeo" },
-      { property: "og:description", content: "Clientes, levas, prazos e entregas do mês em um só quadro. Teste grátis por 30 dias." },
+      { property: "og:description", content: "Organize produção, revisão e aprovação de vídeos. Lançamento a partir de R$ 39,90 por mês." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -20,10 +21,10 @@ export const Route = createFileRoute("/")({
 });
 
 const PLANS = [
-  { name: "Mensal", price: "R$ 69,90", note: "Sem fidelidade. Cancele quando quiser.", items: ["Acesso completo", "Clientes e editores ilimitados", "Copiloto por voz", "Portal do cliente"] },
-  { name: "Anual · Mais vantajoso", price: "R$ 39,90", note: "Cobrado R$ 478,80 por ano · ~43% OFF.", items: ["Acesso completo", "Economia de 43%", "Copiloto por voz", "Portal do cliente", "Prioridade em novidades"], featured: true },
-  { name: "Trimestral", price: "R$ 54,90", note: "Cobrado R$ 164,70 a cada 3 meses · ~21% OFF.", items: ["Acesso completo", "Economia de 21%", "Copiloto por voz", "Portal do cliente"] },
+  { name: "Mensal · Lançamento", price: formatPlanPrice(MONTHLY_LAUNCH), note: `Nos ${LAUNCH_MONTHS} primeiros meses. Depois, ${formatPlanPrice(MONTHLY_REGULAR)}/mês. Sem fidelidade.`, items: ["Acesso completo", "Clientes e editores ilimitados", "Revisão de vídeos com aprovação", "Copiloto por texto e voz"] },
+  { name: "Anual · Preço fixo", price: formatPlanPrice(ANNUAL_MONTHLY), note: `Cobrado ${formatPlanPrice(ANNUAL_TOTAL)} por ano. Mantém o valor o ano todo.`, items: ["Acesso completo", "Preço de lançamento garantido", "Revisão de vídeos com aprovação", "Copiloto por texto e voz", "Prioridade em novidades"], featured: true },
 ];
+function formatPlanPrice(cents: number) { return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
 
 const NICHES = ["Reels", "VSL", "Podcast", "YouTube", "Shorts", "TikTok", "Anúncios", "Lançamentos", "Cortes", "Motion"];
 
@@ -44,6 +45,13 @@ function Landing() {
         />
         <Split
           reverse
+          eyebrow="Do seu jeito"
+          title="Personalize a aparência e o desempenho"
+          text="Escolha cores, controle as luzes e animações e recolha painéis para focar no trabalho."
+          bullets={["Modo de máximo desempenho", "Painéis recolhíveis", "Modelos de cor para a equipe"]}
+          visual={<PerformanceVisual />}
+        />
+        <Split
           eyebrow="Equipe"
           title="Distribua demandas entre editores sem planilha"
           text="Saiba quem está livre, quem está sobrecarregado e passe vídeos de um editor para outro com poucos cliques."
@@ -106,7 +114,7 @@ function Hero() {
       <div className="relative z-20 mx-auto max-w-4xl px-6 pt-24 text-center md:pt-28">
         <a href="#recursos" className="animate-rise chip-ref inline-flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-xs">
           <span className="rounded-full btn-cta px-2.5 py-0.5 font-semibold">Novo</span>
-          <span className="text-foreground/90">Copiloto por voz</span>
+          <span className="text-foreground/90">Revisão de vídeos e copiloto por texto</span>
           <ChevronRight className="h-3 w-3 text-muted-foreground" />
         </a>
         <h1 className="animate-rise mt-7 font-display text-5xl leading-[1.04] font-semibold tracking-[-0.03em] text-foreground [animation-delay:80ms] md:text-7xl">
@@ -115,7 +123,7 @@ function Hero() {
           organizada de verdade.
         </h1>
         <p className="animate-rise mx-auto mt-6 max-w-lg text-base text-muted-foreground [animation-delay:160ms] md:text-lg">
-          Clientes, levas do mês, prazos e editores em um só lugar. Feito para editores e agências de vídeo.
+          Clientes, levas, revisão com aprovação e editores em um só lugar. Leve, rápido e feito para agências de vídeo.
         </p>
         <div className="animate-rise mt-9 flex flex-wrap items-center justify-center gap-3 [animation-delay:240ms]">
           <a href="#recursos" className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-medium text-foreground/85 transition-colors hover:text-foreground">
@@ -144,34 +152,19 @@ function Hero() {
   );
 }
 
-function Spark({ points = "0,18 12,14 24,16 36,9 48,12 60,6 72,10 84,4 100,7", className, down }: { points?: string; className?: string; down?: boolean }) {
-  return (
-    <svg viewBox="0 0 100 24" className={cn("h-6 w-full", down ? "text-destructive" : "text-primary", className)} fill="none" preserveAspectRatio="none">
-      <defs>
-        <linearGradient id={down ? "spark-d" : "spark-u"} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="currentColor" stopOpacity="0.28" />
-          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon points={`0,24 ${points} 100,24`} fill={`url(#${down ? "spark-d" : "spark-u"})`} />
-      <polyline points={points} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-  );
-}
-
 function AppMockup() {
   const stats = [
-    { label: "Vídeos no mês", value: "128", up: "12%" },
-    { label: "Concluídos", value: "94", up: "8%" },
-    { label: "Atrasados", value: "3", up: "40%", down: true },
-    { label: "Receita prevista", value: "R$ 9,6k", up: "15%" },
+    { label: "Vídeos no mês", value: "128", up: "14 a mais" },
+    { label: "Concluídos", value: "94", up: "8 a mais" },
+    { label: "Em revisão", value: "11", up: "3 aprovados hoje" },
+    { label: "Receita prevista", value: "R$ 9,6k", up: "R$ 1,2k a mais" },
   ];
   const batches = [
     { name: "Roney", sub: "30 Reels · Novembro", done: 22, total: 30, tone: "from-primary to-primary-glow" },
     { name: "Pedro Henrique", sub: "12 Cortes · Novembro", done: 12, total: 12, tone: "from-success to-primary" },
     { name: "Bruna Studio", sub: "8 VSL · Novembro", done: 3, total: 8, tone: "from-warning to-destructive" },
   ];
-  const weeks = [[62, 38], [30, 44], [48, 52], [28, 20], [74, 40], [32, 48], [66, 36]];
+  const weeks = [[48, 70], [56, 74], [62, 80], [70, 84], [78, 90], [94, 100]];
   const nav = [["Workflow", Kanban], ["Clientes", Users], ["Equipe", UserPlus], ["Financeiro", Wallet], ["Relatórios", BarChart3]] as const;
   return (
     <div className="rounded-[22px] border border-foreground/[0.08] bg-landing/90 p-1.5 shadow-[inset_0_1px_0_oklch(1_0_0/0.14),0_-30px_80px_-40px_var(--violet),0_60px_140px_-50px_oklch(0_0_0/0.95)] backdrop-blur-xl">
@@ -200,14 +193,10 @@ function AppMockup() {
               <div key={s.label} className="card-ref rounded-xl px-3.5 py-3">
                 <div className="flex items-center justify-between text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
                   <span>{s.label}</span>
-                  <span className={cn("flex items-center gap-0.5 font-semibold normal-case tracking-normal", s.down ? "text-destructive" : "text-success")}>
-                    {s.down ? <TrendingDown className="h-2.5 w-2.5" /> : <TrendingUp className="h-2.5 w-2.5" />}{s.up}
-                  </span>
+                  
                 </div>
-                <div className="mt-1.5 flex items-end gap-3">
-                  <p className="font-display text-lg font-semibold tabular-nums">{s.value}</p>
-                  <Spark className="h-5 flex-1" down={s.down} points={s.down ? "0,6 15,9 30,7 45,13 60,11 75,17 100,19" : undefined} />
-                </div>
+                <p className="mt-1.5 font-display text-lg font-semibold tabular-nums">{s.value}</p>
+                <p className="mt-0.5 text-[10px] text-muted-foreground">{s.up}</p>
               </div>
             ))}
           </div>
@@ -231,20 +220,19 @@ function AppMockup() {
             </div>
             <div className="card-ref rounded-xl p-4">
               <div className="flex items-center justify-between">
-                <p className="text-[12px] font-semibold">Entregas por semana</p>
-                <span className="flex items-center gap-1 text-[10px] text-muted-foreground">Este mês <ChevronDown className="h-3 w-3" /></span>
+                <p className="text-[12px] font-semibold">Entregas por mês</p>
+                <span className="flex items-center gap-1 text-[10px] text-muted-foreground">Passe para ver</span>
               </div>
               <div className="relative mt-3 flex h-[118px] items-end justify-between gap-2 border-b border-foreground/[0.06] px-1">
                 <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/3 border-t border-dashed border-foreground/[0.05]" />
                 {weeks.map(([a, b], i) => (
                   <div key={i} className="flex h-full flex-1 items-end justify-center gap-1">
-                    <div className="w-2 rounded-t-[3px] bg-gradient-to-t from-primary to-violet shadow-[0_0_12px_-2px_var(--violet)]" style={{ height: `${a}%` }} />
-                    <div className="w-2 rounded-t-[3px] bg-primary/25" style={{ height: `${b}%` }} />
+                    <div className="relative h-full w-7 max-w-full"><div className="absolute bottom-0 w-full rounded-lg bg-foreground/[0.07]" style={{ height: `${b}%` }} /><div className={cn("absolute bottom-0 w-full rounded-lg", i === weeks.length - 1 ? "bg-[image:var(--gradient-cta)]" : "bg-primary/40")} style={{ height: `${a}%` }} /></div>
                   </div>
                 ))}
               </div>
               <div className="mt-1.5 flex justify-between px-1 text-[9px] text-muted-foreground">
-                {["S1", "S2", "S3", "S4", "S5", "S6", "S7"].map((w) => <span key={w} className="flex-1 text-center">{w}</span>)}
+                {["jul", "ago", "set", "out", "nov", "dez"].map((w) => <span key={w} className="flex-1 text-center">{w}</span>)}
               </div>
             </div>
           </div>
@@ -295,7 +283,7 @@ function Bento() {
       <div className="mt-12 grid gap-4 md:grid-cols-3 md:grid-rows-[300px_300px]">
         {/* 1 — Levas: pílulas empilhadas, uma ativa */}
         <Card className="flex flex-col pr-0">
-          <div className="pr-6"><CardTitle title="Levas por mês" text="Crie 30 vídeos de uma vez, já no mês certo." /></div>
+          <div className="pr-6"><CardTitle title="Revisão com aprovação" text="Comentários no tempo exato do vídeo e aprovação em um clique." /></div>
           <div className="relative mt-auto space-y-2 pb-1">
             <div className="ml-4 flex items-center gap-2.5 rounded-l-xl btn-cta py-2.5 pr-4 pl-3 text-[11px] font-medium">
               <Layers3 className="h-3.5 w-3.5" /> <span className="font-semibold">RON-12</span>
@@ -324,11 +312,11 @@ function Bento() {
             <div className="relative rounded-xl border border-foreground/[0.08] bg-landing px-4 py-3.5 shadow-[inset_0_1px_0_oklch(1_0_0/0.08)]">
               <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
                 <span>Concluídos</span>
-                <span className="flex items-center gap-1 normal-case tracking-normal text-success"><TrendingUp className="h-3 w-3" /> 8,4%</span>
+                <span className="normal-case tracking-normal">8 a mais que outubro</span>
               </div>
               <div className="mt-1 flex items-end gap-4">
                 <p className="font-display text-2xl font-semibold tabular-nums">94<span className="text-muted-foreground">/128</span></p>
-                <Spark className="h-7 flex-1" points="0,20 10,16 20,18 30,11 40,14 50,8 60,12 70,5 80,9 90,4 100,6" />
+                <div className="flex h-8 flex-1 items-end gap-1">{[35,45,52,61,72,86].map((h,i)=><span key={i} className={cn("flex-1 rounded-md", i===5?"bg-primary":"bg-primary/30")} style={{height:`${h}%`}} />)}</div>
               </div>
             </div>
           </div>
@@ -345,8 +333,8 @@ function Bento() {
             </div>
           </div>
           <div className="mt-auto w-full text-left">
-            <h3 className="font-display text-lg font-semibold tracking-tight">Copiloto por voz</h3>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">“5 vídeos do Roney até as 15h” — e a leva já está criada.</p>
+            <h3 className="font-display text-lg font-semibold tracking-tight">Copiloto por texto e voz</h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">Digite ou fale “5 vídeos do Roney até as 15h”. Escolha ChatGPT ou Claude.</p>
           </div>
         </Card>
 
@@ -415,6 +403,13 @@ function Split({ eyebrow, title, text, bullets, visual, reverse }: { eyebrow: st
   );
 }
 
+function PerformanceVisual() {
+  return <Card className="min-h-[300px] space-y-4 p-6">
+    <p className="font-display text-lg font-semibold">Efeitos e desempenho</p>
+    {[["Glow", "30%"], ["Animações", "Rápidas"], ["Vidro", "Leve"], ["Painel do mês", "Recolhido"]].map(([a, b]) => <div key={a} className="chip-ref flex items-center justify-between rounded-xl px-4 py-3 text-sm"><span>{a}</span><span className="text-muted-foreground">{b}</span></div>)}
+  </Card>;
+}
+
 function CheckBox() {
   return (
     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-primary text-primary-foreground shadow-[inset_0_1px_0_oklch(1_0_0/0.35)]">
@@ -479,10 +474,10 @@ function Pricing() {
   return (
     <section id="planos" className="mx-auto max-w-6xl px-6 py-24">
       <div className="text-center">
-        <h2 className="font-display text-4xl font-semibold tracking-[-0.025em] md:text-5xl">Planos simples</h2>
-        <p className="mx-auto mt-3 max-w-md text-muted-foreground">Acesso completo em todos. Comece com 30 dias grátis.</p>
+        <h2 className="font-display text-4xl font-semibold tracking-[-0.025em] md:text-5xl">Preço de lançamento</h2>
+        <p className="mx-auto mt-3 max-w-md text-muted-foreground">Acesso completo em todos os planos. Comece com 30 dias grátis.</p>
       </div>
-      <div className="mt-14 grid gap-5 md:grid-cols-3 md:items-start">
+      <div className="mx-auto mt-14 grid max-w-4xl gap-5 md:grid-cols-2 md:items-start">
         {PLANS.map((p) => (
           <div key={p.name} className={cn("rounded-[20px]", p.featured && "md:-mt-5")}>
             <div className={cn("card-ref rounded-[20px] p-7", p.featured && "card-featured")}>

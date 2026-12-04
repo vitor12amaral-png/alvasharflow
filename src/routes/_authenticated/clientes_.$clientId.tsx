@@ -26,6 +26,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MonthPicker } from "@/components/month-picker";
 import { BatchVideosDialog } from "@/components/batch-videos-dialog";
+import { ClientReviewTab } from "@/components/client-review-tab";
 
 export const Route = createFileRoute("/_authenticated/clientes_/$clientId")({
   component: ClientDetail,
@@ -216,6 +217,7 @@ function ClientDetail() {
           {isParent && <TabsTrigger value="subs">Marcas ({client.subs.length})</TabsTrigger>}
           <TabsTrigger value="overview">Visão geral</TabsTrigger>
           <TabsTrigger value="demands">Vídeos ({client.videos.length})</TabsTrigger>
+          <TabsTrigger value="review">Revisão</TabsTrigger>
           <TabsTrigger value="library">Biblioteca ({files.length})</TabsTrigger>
           <TabsTrigger value="links">Links ({links.length})</TabsTrigger>
           <TabsTrigger value="briefing">Briefing</TabsTrigger>
@@ -382,6 +384,10 @@ function ClientDetail() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="review" className="mt-4">
+          <ClientReviewTab videos={client.videos} portalToken={client.activeToken?.token ?? null} />
         </TabsContent>
 
         <TabsContent value="relationship" className="mt-4">
