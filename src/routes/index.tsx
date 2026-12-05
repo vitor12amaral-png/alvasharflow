@@ -48,7 +48,7 @@ function Landing() {
           eyebrow="Do seu jeito"
           title="Personalize a aparência e o desempenho"
           text="Escolha cores, controle as luzes e animações e recolha painéis para focar no trabalho."
-          bullets={["Modo de máximo desempenho", "Painéis recolhíveis", "Modelos de cor para a equipe"]}
+          bullets={["Modo de máximo desempenho", "Painéis recolhíveis", "Modelos de cor para o seu espaço"]}
           visual={<PerformanceVisual />}
         />
         <Split

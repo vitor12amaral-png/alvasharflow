@@ -50,7 +50,7 @@ export function useVideoComments(videoId?: string | null) {
       const { data, error } = await supabase
         .from("video_comments")
         .select("*")
-        .eq("video_id", videoId!)
+        .eq("video_id", videoId ?? "")
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as unknown as VideoComment[];
@@ -62,13 +62,15 @@ export function useVideoComments(videoId?: string | null) {
  * Aprovação com comentários por marcação de tempo (estilo Frame.io).
  * Usado no painel do vídeo e no portal do cliente.
  */
-export function VideoCommentsPanel({ videoId, workspaceId, authorName, asClient = false, clientToken }: {
+export function VideoCommentsPanel({ videoId, workspaceId, authorName, asClient = false, clientToken, currentTime, onSeek }: {
   videoId: string;
   workspaceId: string;
   authorName: string;
   /** Quando true, o comentário é marcado como vindo do cliente. */
   asClient?: boolean;
   clientToken?: string;
+  currentTime?: () => number;
+  onSeek?: (seconds: number) => void;
 }) {
   const { data: me } = useCurrentUser();
   const qc = useQueryClient();
@@ -82,8 +84,9 @@ export function VideoCommentsPanel({ videoId, workspaceId, authorName, asClient 
       const text = body.trim();
       if (!text) throw new Error("Escreva um comentário");
       if (asClient) {
+        if (!clientToken) throw new Error("Link do cliente indisponível");
         const { error } = await supabase.rpc("portal_add_comment", {
-          _token: clientToken!,
+          _token: clientToken,
           _video_id: videoId,
           _body: text,
           _seconds: (useTs ? parseTimestamp(ts) : null) ?? -1,
@@ -146,6 +149,7 @@ export function VideoCommentsPanel({ videoId, workspaceId, authorName, asClient 
         <div className="flex items-center gap-2">
           <Checkbox id={`ts-${videoId}`} checked={useTs} onCheckedChange={(v) => setUseTs(!!v)} />
           <label htmlFor={`ts-${videoId}`} className="text-[11px] text-muted-foreground">Marcar momento do vídeo</label>
+          {currentTime && useTs && <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[10px]" onClick={() => setTs(formatTimestamp(Math.floor(currentTime())))}>Usar tempo atual</Button>}
           {useTs && (
             <Input
               value={ts}
@@ -185,9 +189,9 @@ export function VideoCommentsPanel({ videoId, workspaceId, authorName, asClient 
             >
               <div className="flex items-center gap-2">
                 {c.timestamp_seconds !== null && (
-                  <span className="flex items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-primary">
+                  <Button variant="ghost" size="sm" className="h-auto gap-1 rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] text-primary" disabled={!onSeek} onClick={() => { if (c.timestamp_seconds !== null) onSeek?.(c.timestamp_seconds); }}>
                     <Clock className="h-2.5 w-2.5" />{formatTimestamp(c.timestamp_seconds)}
-                  </span>
+                  </Button>
                 )}
                 <span className="font-medium">{c.author_name}</span>
                 {c.source === "cliente" && <span className="rounded bg-muted px-1 text-[9px] uppercase tracking-wider text-muted-foreground">cliente</span>}

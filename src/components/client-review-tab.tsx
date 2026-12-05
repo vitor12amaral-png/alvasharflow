@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 type ReviewVideo = { id: string; title: string; status: string; final_file_link: string | null };
 
 /** Internal review workspace for one client: player, time-coded notes and approval. */
-export function ClientReviewTab({ videos, portalToken }: { videos: ReviewVideo[]; portalToken: string | null }) {
+export function ClientReviewTab({ clientId, videos, portalToken }: { clientId: string; videos: ReviewVideo[]; portalToken: string | null }) {
   const reviewable = videos.filter((v) => v.status !== "entregue");
   const list = reviewable.length ? reviewable : videos;
   const [selectedId, setSelectedId] = useState<string | null>(list[0]?.id ?? null);
@@ -25,11 +25,13 @@ export function ClientReviewTab({ videos, portalToken }: { videos: ReviewVideo[]
   const player = useRef<HTMLVideoElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const files = useQuery({
     queryKey: ["review-files", video?.id],
     enabled: !!video,
     queryFn: async () => {
-      const { data, error } = await supabase.from("video_files").select("name, url, file_type").eq("video_id", video!.id).order("created_at", { ascending: false }).limit(20);
+      if (!video) return [];
+      const { data, error } = await supabase.from("video_files").select("name, url, file_type").eq("video_id", video.id).order("created_at", { ascending: false }).limit(20);
       if (error) throw error;
       return data ?? [];
     },
@@ -39,12 +41,24 @@ export function ClientReviewTab({ videos, portalToken }: { videos: ReviewVideo[]
     let cancelled = false;
     const file = files.data?.find((f) => isVideoFile(f.name, f.file_type));
     const raw = file?.url ?? (video?.final_file_link && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(video.final_file_link) ? video.final_file_link : null);
-    if (!raw) { setSrc(null); return; }
+    setSrc(null);
+    if (!raw) return;
     void (portalToken ? resolveFileUrl(raw, portalToken) : Promise.resolve(raw.startsWith("storage:") ? null : raw)).then((url) => { if (!cancelled) setSrc(url); });
     return () => { cancelled = true; };
   }, [files.data, video?.final_file_link, portalToken]);
 
   const portalUrl = portalToken && typeof window !== "undefined" ? `${window.location.origin}/portal/${portalToken}` : null;
+  async function generatePortal() {
+    if (!me?.workspaceId) return;
+    setGenerating(true);
+    try {
+      const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+      const { error } = await supabase.from("client_portal_tokens").insert({ workspace_id: me.workspaceId, client_id: clientId, created_by: me.id, token });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["client", clientId] });
+      toast.success("Link de aprovação criado");
+    } catch { toast.error("Não foi possível criar o link"); } finally { setGenerating(false); }
+  }
   async function approve() {
     if (!video) return;
     setApproving(true);
@@ -78,10 +92,10 @@ export function ClientReviewTab({ videos, portalToken }: { videos: ReviewVideo[]
         {portalUrl ? <>
           <Button size="sm" variant="outline" onClick={() => { void navigator.clipboard.writeText(portalUrl); toast.success("Link de aprovação copiado"); }}><Copy className="h-4 w-4" />Copiar link para o cliente</Button>
           <Button size="sm" variant="ghost" asChild><a href={portalUrl} target="_blank" rel="noopener noreferrer">Ver como cliente<ExternalLink className="h-3.5 w-3.5" /></a></Button>
-        </> : <p className="text-xs text-muted-foreground">Gere o link do portal na aba Relacionamento para o cliente aprovar sem login.</p>}
+        </> : <Button size="sm" variant="outline" disabled={generating} onClick={generatePortal}>{generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}Criar link de aprovação</Button>}
         <Button size="sm" variant="ghost" asChild><Link to="/workflow" search={{ video: video.id }}>Abrir no workflow</Link></Button>
       </div>
     </div>
-    <div className="min-w-0">{me?.workspaceId && <VideoCommentsPanel videoId={video.id} workspaceId={me.workspaceId} authorName={me.fullName ?? "Equipe"} />}</div>
+    <div className="min-w-0">{me?.workspaceId && <VideoCommentsPanel key={video.id} videoId={video.id} workspaceId={me.workspaceId} authorName={me.fullName ?? "Equipe"} currentTime={() => player.current?.currentTime ?? 0} onSeek={(seconds) => { if (player.current) { player.current.currentTime = seconds; player.current.pause(); } }} />}</div>
   </div>;
 }

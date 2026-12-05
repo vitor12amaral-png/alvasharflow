@@ -1,3 +1,4 @@
+import { resolveEffects } from "@/lib/visual-effects";
 import { useCallback, useEffect, useState } from "react";
 import { setSfxEnabled, setSfxVolume } from "@/lib/sfx";
 import { applyTemplate, resolveTemplate, type TemplateId } from "@/lib/themes";
@@ -67,17 +68,22 @@ function persist(p: Preferences) {
 export function applyPrefs(p: Preferences) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.classList.toggle("reduce-motion", p.reduceMotion || p.motion === "off");
-  root.classList.toggle("quick-motion", p.motion === "quick");
-  root.classList.toggle("light-glass", p.glass === "light");
-  root.classList.toggle("no-spotlight", !p.spotlight || p.glow === 0);
-  root.classList.toggle("no-glow", p.glow === 0);
-  root.style.setProperty("--glow-strength", String(Math.max(0, Math.min(1, p.glow))));
+  const effects = resolveEffects(p);
+  root.classList.toggle("reduce-motion", effects.reduceMotion);
+  root.classList.toggle("quick-motion", effects.quick);
+  root.classList.toggle("light-glass", effects.lightGlass);
+  root.classList.toggle("no-spotlight", effects.noSpotlight);
+  root.classList.toggle("no-glow", effects.noGlow);
+  root.style.setProperty("--glow-strength", String(effects.glow));
   root.classList.toggle("compact-ui", p.density === "compacto");
   root.classList.toggle("high-contrast", p.highContrast);
   setSfxEnabled(p.sound, { silent: true });
   setSfxVolume(p.volume);
-  applyTemplate(resolveTemplate(p.template, p.customColor, p.customMode));
+  const themeKey = `${p.template}:${p.customColor}:${p.customMode}`;
+  if (root.dataset["preferenceTheme"] !== themeKey) {
+    applyTemplate(resolveTemplate(p.template, p.customColor, p.customMode));
+    root.dataset["preferenceTheme"] = themeKey;
+  }
 }
 
 /** Hook reativo — todas as telas ficam em sincronia. */

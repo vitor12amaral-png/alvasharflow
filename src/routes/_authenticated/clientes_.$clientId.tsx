@@ -387,7 +387,7 @@ function ClientDetail() {
         </TabsContent>
 
         <TabsContent value="review" className="mt-4">
-          <ClientReviewTab videos={client.videos} portalToken={client.activeToken?.token ?? null} />
+          <ClientReviewTab clientId={clientId} videos={client.videos} portalToken={client.activeToken?.token ?? null} />
         </TabsContent>
 
         <TabsContent value="relationship" className="mt-4">

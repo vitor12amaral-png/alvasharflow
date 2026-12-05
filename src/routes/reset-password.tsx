@@ -10,7 +10,14 @@ import { Loader2, Sparkles } from "lucide-react";
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
   component: ResetPassword,
-  head: () => ({ meta: [{ title: "Redefinir senha — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Redefinir senha — AlvasharFlow" },
+    { name: "description", content: "Recupere com segurança o acesso à sua conta AlvasharFlow." },
+    { property: "og:title", content: "Redefinir senha — AlvasharFlow" },
+    { property: "og:description", content: "Recupere com segurança o acesso à sua conta AlvasharFlow." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function ResetPassword() {

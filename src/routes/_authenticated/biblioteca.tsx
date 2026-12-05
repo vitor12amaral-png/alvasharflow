@@ -19,7 +19,14 @@ import { DeleteAction } from "@/components/delete-action";
 
 export const Route = createFileRoute("/_authenticated/biblioteca")({
   component: BibliotecaPage,
-  head: () => ({ meta: [{ title: "Biblioteca — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Biblioteca — AlvasharFlow" },
+    { name: "description", content: "Arquivos, referências e materiais da agência organizados por cliente." },
+    { property: "og:title", content: "Biblioteca — AlvasharFlow" },
+    { property: "og:description", content: "Arquivos, referências e materiais da agência organizados por cliente." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function BibliotecaPage() {

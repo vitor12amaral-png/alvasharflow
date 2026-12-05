@@ -6,27 +6,28 @@ import {
   Wrench, ShieldCheck, ChevronDown,
   GraduationCap,
 } from "lucide-react";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, lazy, Suspense } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { CopilotButton } from "@/components/copilot";
-import { GuidedTour } from "@/components/guided-tour";
 import { installGlobalSfx } from "@/lib/sfx";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useBranding, DEFAULT_BRANDING } from "@/hooks/use-branding";
 import { PackageAlertsBell } from "@/components/package-alerts";
 import { NotificationCenter } from "@/components/notification-center";
-import { CommandPalette } from "@/components/command-palette";
 import { useServerFn } from "@tanstack/react-start";
 import { amIPlatformOwner } from "@/lib/platform.functions";
 import { TrialBanner, TrialExpired } from "@/components/trial-gate";
 import { useQuery } from "@tanstack/react-query";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
+
+const CopilotButton = lazy(() => import("@/components/copilot").then(m => ({ default: m.CopilotButton })));
+const GuidedTour = lazy(() => import("@/components/guided-tour").then(m => ({ default: m.GuidedTour })));
+const CommandPalette = lazy(() => import("@/components/command-palette").then(m => ({ default: m.CommandPalette })));
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; ownerOnly?: boolean };
 type NavGroup = { id: string; label: string; icon: typeof LayoutDashboard; items: NavItem[] };
@@ -338,9 +339,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         })}
       </nav>
 
-      <CommandPalette />
-      <CopilotButton />
-      <GuidedTour userId={user.id} />
+      <Suspense fallback={null}><CommandPalette /></Suspense>
+      <Suspense fallback={null}><CopilotButton /></Suspense>
+      <Suspense fallback={null}><GuidedTour userId={user.id} /></Suspense>
     </div>
   );
 }

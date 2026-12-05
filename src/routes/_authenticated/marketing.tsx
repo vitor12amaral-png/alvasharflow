@@ -21,7 +21,14 @@ import { DeleteAction } from "@/components/delete-action";
 
 export const Route = createFileRoute("/_authenticated/marketing")({
   component: MarketingPage,
-  head: () => ({ meta: [{ title: "Marketing — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Marketing — AlvasharFlow" },
+    { name: "description", content: "Organize roteiros, ideias e referências para seus canais de conteúdo." },
+    { property: "og:title", content: "Marketing — AlvasharFlow" },
+    { property: "og:description", content: "Organize roteiros, ideias e referências para seus canais de conteúdo." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 type Channel = "instagram" | "tiktok" | "youtube" | "linkedin" | "outro";

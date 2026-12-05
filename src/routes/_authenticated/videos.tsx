@@ -15,7 +15,14 @@ import { DeleteAction } from "@/components/delete-action";
 
 export const Route = createFileRoute("/_authenticated/videos")({
   component: VideosPage,
-  head: () => ({ meta: [{ title: "Vídeos — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Vídeos — AlvasharFlow" },
+    { name: "description", content: "Consulte e filtre os vídeos de todos os clientes da agência." },
+    { property: "og:title", content: "Vídeos — AlvasharFlow" },
+    { property: "og:description", content: "Consulte e filtre os vídeos de todos os clientes da agência." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function VideosPage() {

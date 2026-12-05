@@ -26,7 +26,7 @@ export function CopilotButton() {
     const { data } = await supabase.auth.getSession();
     return { "X-Copilot-Brain": getBrain(), ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) };
   } }), []);
-  const { messages, sendMessage, status, error, setMessages, stop } = useChat({ transport, onFinish: ({ message }) => {
+  const { messages, sendMessage, status, error, setMessages, stop } = useChat({ transport, experimental_throttle: 50, onFinish: ({ message }) => {
     if (message.parts.some(p => p.type.startsWith("tool-"))) void qc.invalidateQueries();
   } });
   const busy = status === "submitted" || status === "streaming";
@@ -72,7 +72,7 @@ export function CopilotButton() {
         <VoiceOrb state={busy ? "thinking" : voice.state} levelRef={voice.levelRef} size={32} />
       </Button>
       {voice.listening ? <div className="flex min-w-0 flex-1 items-center gap-2"><span className="min-w-0 flex-1 text-xs text-muted-foreground">Ouvindo…</span><Button type="button" size="sm" variant="ghost" onClick={voice.cancel} aria-label="Cancelar fala"><X className="h-4 w-4" /></Button><Button type="button" size="sm" onClick={voice.stop}><Check className="h-4 w-4" />Enviar</Button></div> : <Input aria-label="Comando do copiloto" className="min-w-0 flex-1 border-0 bg-transparent shadow-none" value={input} onChange={e => setInput(e.target.value)} placeholder="O que você precisa fazer?" disabled={busy} />}
-      <select aria-label="Inteligência do copiloto" title="Escolher IA" value={brain} className="h-8 max-w-24 shrink-0 px-2 text-[11px]" onChange={e => { const next = e.target.value === "claude" ? "claude" : "gpt"; setBrain(next); setLocalBrain(next); }}><option value="gpt">ChatGPT</option><option value="claude">Claude</option></select>
+      <select disabled={busy} aria-label="Inteligência do copiloto" title="Escolher IA" value={brain} className="h-8 max-w-24 shrink-0 px-2 text-[11px]" onChange={e => { const next = e.target.value === "claude" ? "claude" : "gpt"; setBrain(next); setLocalBrain(next); }}><option value="gpt">ChatGPT</option><option value="claude">Claude</option></select>
       <Button type="button" variant="ghost" size="icon" className="hidden h-8 w-8 shrink-0 sm:flex" aria-label={voice.voiceEnabled ? "Silenciar voz" : "Ativar voz"} title="Respostas por voz" onClick={() => voice.setVoiceEnabled(!voice.voiceEnabled)}>{voice.voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</Button>
       <Button asChild variant="ghost" size="icon" className="h-8 w-8 shrink-0" title="Conectar Claude ou OpenAI" aria-label="Conectar Claude ou OpenAI"><Link to="/configuracoes" search={{ tab: "copilot" }}><Settings className="h-4 w-4" /></Link></Button>
       {busy ? <Button type="button" size="icon" className="h-8 w-8 shrink-0" aria-label="Parar resposta" onClick={() => { void stop(); voice.stopSpeaking(); }}><Square className="h-3.5 w-3.5" /></Button> : !voice.listening && <Button type="submit" size="icon" className="h-8 w-8 shrink-0" disabled={!input.trim()} aria-label="Enviar comando"><Send className="h-4 w-4" /></Button>}

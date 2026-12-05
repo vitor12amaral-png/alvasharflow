@@ -619,3 +619,10 @@
 :root.compact-ui .app-main > div { padding: 1rem; }
 :root.compact-ui [data-vid] { padding: .5rem; }
 @media (prefers-reduced-motion: reduce) { .ambient-lights::before, .ambient-lights::after { animation: none; will-change: auto; } }
+
+/* Glow strength also controls decorative card shadows, never selection outlines. */
+:root { --decorative-glow: color-mix(in oklab, var(--violet) calc(var(--glow-strength) * 45%), transparent); }
+.card-ref, .card-featured { box-shadow: var(--glass-shadow), 0 18px 40px -20px var(--decorative-glow); }
+.app-frame-glow { box-shadow: var(--glass-shadow), 0 -24px 70px -40px var(--decorative-glow); }
+.eclipse-glow { opacity: var(--glow-strength); }
+:root.reduce-motion .ambient-lights::before, :root.reduce-motion .ambient-lights::after { animation: none; will-change: auto; }

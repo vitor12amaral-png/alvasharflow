@@ -129,7 +129,7 @@ function matchQuick(f: QuickFilter, v: VideoRow): boolean {
 
 function groupByName(rows: VideoRow[]): [string, VideoRow[]][] {
   const map = new Map<string, VideoRow[]>();
-  for (const v of rows) { const k = v.group_name ?? ""; map.set(k, [...(map.get(k) ?? []), v]); }
+  for (const v of rows) { const k = v.group_name ?? ""; const group = map.get(k); if (group) group.push(v); else map.set(k, [v]); }
   return Array.from(map.entries()).sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b));
 }
 

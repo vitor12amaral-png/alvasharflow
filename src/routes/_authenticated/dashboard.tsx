@@ -25,6 +25,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
       { name: "description", content: "Resultados do mês da agência: entregas, receita, levas e carga da equipe." },
       { property: "og:title", content: "Dashboard — AlvasharFlow" },
       { property: "og:description", content: "Resultados do mês da agência: entregas, receita, levas e carga da equipe." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
 });

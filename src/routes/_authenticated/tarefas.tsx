@@ -25,7 +25,14 @@ import { daysUntil } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/tarefas")({
   component: TarefasPage,
-  head: () => ({ meta: [{ title: "Tarefas — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Tarefas — AlvasharFlow" },
+    { name: "description", content: "Planeje tarefas, responsáveis e prazos da sua operação de vídeo." },
+    { property: "og:title", content: "Tarefas — AlvasharFlow" },
+    { property: "og:description", content: "Planeje tarefas, responsáveis e prazos da sua operação de vídeo." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 type TaskStatus = "aberta" | "concluida";

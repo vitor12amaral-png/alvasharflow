@@ -25,7 +25,14 @@ export const Route = createFileRoute("/auth")({
     if (data.user) throw redirect({ href: safeRedirect(search.redirect) });
   },
   component: AuthPage,
-  head: () => ({ meta: [{ title: "Entrar — AlvasharFlow" }] }),
+  head: () => ({ meta: [
+    { title: "Entrar — AlvasharFlow" },
+    { name: "description", content: "Entre na sua conta AlvasharFlow para organizar a produção de vídeos." },
+    { property: "og:title", content: "Entrar — AlvasharFlow" },
+    { property: "og:description", content: "Entre na sua conta AlvasharFlow para organizar a produção de vídeos." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
 });
 
 function AuthPage() {
