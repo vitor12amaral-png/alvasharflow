@@ -71,8 +71,8 @@ function ConfigPage() {
     <div className="p-6 md:p-8">
       <PageHeader title="Configurações" subtitle="Marca, aparência, acessibilidade, templates e onboarding" />
 
-      <Tabs defaultValue={tab ?? "perfil"} className="mt-6">
-        <TabsList className="flex flex-wrap">
+      <Tabs value={tab ?? "perfil"} onValueChange={(next) => { void navigate({ to: "/configuracoes", search: { tab: next }, replace: true }); }} className="mt-6">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-lg [&>button]:shrink-0">
           <TabsTrigger value="perfil">Perfil</TabsTrigger>
           <TabsTrigger value="visual">Aparência</TabsTrigger>
           <TabsTrigger value="marca">Marca &amp; tema</TabsTrigger>
